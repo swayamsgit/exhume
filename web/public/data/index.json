@@ -38,5 +38,21 @@
   "files": 655,
   "first": "2012-09-06T17:11:42-07:00",
   "last": "2024-10-13T13:45:04+03:00"
+ },
+ {
+  "repo": "Marak/colors.js",
+  "file": "Marak__colors.js.json",
+  "commits": 216,
+  "files": 39,
+  "first": "2010-06-11T02:56:25-04:00",
+  "last": "2026-10-21T15:09:47-04:00"
+ },
+ {
+  "repo": "jquery/jquery-mobile",
+  "file": "jquery__jquery-mobile.json",
+  "commits": 11755,
+  "files": 5119,
+  "first": "2010-09-10T18:23:13-04:00",
+  "last": "2021-10-07T19:23:39+02:00"
  }
 ]
