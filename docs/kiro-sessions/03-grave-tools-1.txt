@@ -1,0 +1,81 @@
+[tool] Creating task list: Implement grave-tools spec tasks 1-5: src/core/grave.ts, ...
+[tool] status: Completed
+Let me start by reading all the specs and existing code patterns in parallel.
+[tool] Reading requirements.md:1, design.md:1, tasks.md:1
+[tool] Reading listing src, listing test
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading analysis.ts:1, types.ts:1, index.ts:1, analysis.test.ts:1
+[tool] status: Completed
+[tool] Reading index.ts:1, repo.ts:1, package.json:1
+[tool] status: Completed
+Now I have everything I need. Let me mark tasks 1 and 2 complete and start implementing.
+[tool] Completing #1, #2
+[tool] status: Completed
+Now let me implement `src/core/grave.ts`:
+[tool] Creating grave.ts
+[tool] status: Completed
+Now export it from `src/core/index.ts`:
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Completing #3, #4
+[tool] status: Completed
+Now write the tests:
+[tool] Creating grave.test.ts
+[tool] status: Completed
+[tool] Completing #5
+[tool] status: Completed
+Now add the four MCP tools to `src/mcp/index.ts`. I'll insert them before the `await server.connect(...)` line:
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] status: Failed
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Now create `src/cli.ts` and add the `report` script:
+[tool] Creating cli.ts
+[tool] status: Completed
+[tool] Editing package.json
+[tool] status: Completed
+[tool] Completing #7
+[tool] status: Completed
+Now run the tests and type-checker:
+[tool] Running: cd /home/sandbox/exhume && npm test 2>&1
+[tool] status: Completed
+All 51 tests pass. Now type-check:
+[tool] Running: cd /home/sandbox/exhume && npx tsc --noEmit 2>&1
+[tool] status: Completed
+Clean. Now run the CLI on the repository:
+[tool] Running: cd /home/sandbox/exhume && npm run report 2>&1
+[tool] status: Completed
+[tool] Reading HAUNTED.md:1
+[tool] status: Completed
+HAUNTED.md looks perfect. Now tick tasks 1-5 in `tasks.md`:
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #8, #9, #10
+[tool] status: Completed
+[tool] Goal complete
+[tool] status: Completed
+Here's a summary of what was built and verified.
+---
+## Done — tasks 1–5
+### Files created / modified
+| File | What changed |
+|---|---|
+| `src/core/grave.ts` | New pure module: `curseList`, `obituary`, `whoToAsk`, `hauntedReport` |
+| `src/core/index.ts` | Added `export * from "./grave.js"` |
+| `test/grave.test.ts` | 25 tests across 4 suites, including two fast-check property tests |
+| `src/mcp/index.ts` | Added `curse_list`, `obituary`, `who_to_ask`, `haunted_report` tools |
+| `src/cli.ts` | New entry point: reads git history, writes HAUNTED.md |
+| `package.json` | Added `"report": "tsx src/cli.ts"` |
+| `HAUNTED.md` | Generated output for this repo |
+| `.kiro/specs/grave-tools/tasks.md` | Tasks 1–5 ticked `[x]` |
+### Verification results
+```
+npm test     → 51/51 pass  (25 new in grave.test.ts)
+tsc --noEmit → clean, exit 0
+npm run report → wrote /home/sandbox/exhume/HAUNTED.md
+```
+The generated report shows this repo has 54 alive files, 2 restless, 0 departed contributors (it's young). The top cursed files are `web/src/main.ts` and `web/src/style.css` (score 50 each) — restless with bus factor 1.

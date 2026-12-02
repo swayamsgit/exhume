@@ -8,7 +8,7 @@ It is three things that share one engine:
 
 | | |
 |---|---|
-| **MCP server** | Kiro (or any MCP client) calls `why_exists`, `hotspots`, `ghosts`, `bus_factor`, `time_travel`, `last_words` and `resurrect_bundle` while it works on your code. |
+| **MCP server** | Kiro (or any MCP client) calls `why_exists`, `hotspots`, `ghosts`, `bus_factor`, `time_travel`, `last_words`, `resurrect_bundle`, `curse_list`, `obituary`, `who_to_ask` and `haunted_report` while it works on your code. |
 | **Spirit board** | A map of a repo where every file is tinted by decay. Click a file to summon its story: birth, last touch, the people who wrote it and whether they are still around, turning points, linked issues. |
 | **Resurrect** | Pick a dead module and Exhume writes a Kiro spec (requirements, design, tasks) and a steering note from its history, each requirement citing the commit it came from. |
 
@@ -50,6 +50,10 @@ Then ask Kiro: *"Why does `src/billing/retry.ts` exist, and is it safe to delete
 | `time_travel` | What existed under a path on a given date |
 | `last_words` | A contributor's first and last commits, favourite files, final messages |
 | `resurrect_bundle` | A Kiro spec and steering note for reviving a module |
+| `curse_list` | The riskiest files, ranked by a 0 to 100 curse score with the reason for each |
+| `obituary` | A departed author's dates, commit count, last words and the files only they ever owned |
+| `who_to_ask` | Who to ask about a file, living contributors first, the departed marked as such |
+| `haunted_report` | A shareable HAUNTED.md for the whole repo (also `npm run report -- <path>`) |
 
 ## Run it
 

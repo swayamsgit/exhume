@@ -11,6 +11,7 @@ import {
   resurrectBundle,
   whyExists,
 } from "../core/index.js";
+import { curseList, obituary, whoToAsk, hauntedReport } from "../core/grave.js";
 import { loadCommits } from "./repo.js";
 
 const server = new McpServer({ name: "exhume", version: "0.1.0" });
@@ -140,6 +141,73 @@ server.tool(
       const b = resurrectBundle(commits, module);
       if (!b) return fail(`No history under ${module}.`);
       return text(`## requirements.md\n${b.requirements}\n\n## design.md\n${b.design}\n\n## tasks.md\n${b.tasks}\n\n## steering/history.md\n${b.steering}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "curse_list",
+  "Rank files by a curse score that combines haunting level, decay, bus factor one, and rewrite frequency. Returns the top N files with a one-line reason for each score.",
+  { repo: repoArg, limit: z.number().int().min(1).max(50).default(15).describe("Maximum number of files to return.") },
+  async ({ repo, limit }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const list = curseList(commits, limit);
+      if (!list.length) return text("No files found.");
+      const lines = list.map((e) => `- [${e.score}] ${e.path} (${e.haunting}, decay ${e.decay.toFixed(2)}, bus factor ${e.busFactor}): ${e.reason}`);
+      return text(`Top ${list.length} cursed file(s):\n${lines.join("\n")}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "obituary",
+  "Return a dossier for a departed author: first and last commit dates, commit count, files they still solely own, and their last words.",
+  { repo: repoArg, author: z.string().describe("Author name exactly as git shows it.") },
+  async ({ repo, author }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const obit = obituary(commits, author);
+      if (!obit) return fail(`No commits by "${author}".`);
+      const parts = [
+        `${obit.author}: ${obit.commitCount} commits, ${day(obit.firstCommit)} to ${day(obit.lastCommit)}.`,
+        `Silent for ${obit.daysSilent} days.`,
+        obit.solelyOwned.length ? `Solely owns: ${obit.solelyOwned.slice(0, 5).join(", ")}` : "No files solely owned.",
+        obit.lastSubjects.length ? `Last words:\n${obit.lastSubjects.map((s) => `  - "${s}"`).join("\n")}` : "",
+        obit.favoriteFiles.length ? `Favourite files: ${obit.favoriteFiles.join(", ")}` : "",
+      ];
+      return text(parts.filter(Boolean).join("\n"));
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "who_to_ask",
+  "Return living contributors ranked by share of a file, followed by departed authors who matter, marked as departed.",
+  { repo: repoArg, path: z.string().describe("File path relative to the repo root.") },
+  async ({ repo, path }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const contributors = whoToAsk(commits, path);
+      if (!contributors.length) return fail(`No history for ${path}.`);
+      const lines = contributors.map((c) => {
+        const pct = Math.round(c.share * 100);
+        const tag = c.departed ? " [departed]" : "";
+        return `- ${c.name}${tag}: ${c.commits} commit(s), ${pct}%`;
+      });
+      return text(`Who to ask about ${path}:\n${lines.join("\n")}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "haunted_report",
+  "Produce a HAUNTED.md report with a summary, curse list, and obituaries of the top departed authors.",
+  { repo: repoArg },
+  async ({ repo }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      return text(hauntedReport(commits));
     } catch (e) { return fail(e); }
   },
 );
