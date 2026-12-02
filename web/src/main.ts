@@ -11,16 +11,25 @@ import {
   whyExists,
   curseList,
   hauntedReport,
+  hauntedHtml,
   obituary,
   whoToAsk,
   badgeSvg,
   badgeMarkdown,
   compareRepos,
+  ifLeaves,
+  resurrectIssueUrl,
+  hauntingSeries,
   type Commit,
   type Packed,
   type RepoReport,
   type Snapshot,
 } from "../../src/core/index.js";
+import { classifyError, invalidRepoError, emptyRepoError, noHistoryError, emptySearchError, friendlyPanel, type ViewerError } from "./states.js";
+import { renderLanding } from "./landing.js";
+import { seancePaneHtml, wireSeance, type SeanceResult } from "./seance.js";
+import { lastWordsTabHtml, obituariesListHtml, ifLeavesHtml, type DepartedView } from "./card.js";
+import { trendPaneHtml, wireTrend } from "./trend.js";
 
 type FileRow = RepoReport["files"][number];
 interface Entry { repo: string; file: string; commits: number; files: number; first: string; last: string }
@@ -38,9 +47,10 @@ const state = {
   rows: new Map<string, FileRow>(),
   sel: null as Sel | null,
   showDead: false,
-  tab: "dossier" as "dossier" | "departed" | "curse" | "compare",
+  tab: "dossier" as "dossier" | "departed" | "curse" | "compare" | "seance" | "trend",
   ghost: "" as string,
   obituaryAuthor: "" as string,
+  departedView: "obituaries" as DepartedView,
   // Timeline: index into state.commits (0 = all commits shown)
   timelineIdx: 0 as number,
   // Derived from timeline: commits up to timelineIdx, report and rows from that slice
@@ -52,6 +62,13 @@ const state = {
   compareCommits: null as Commit[] | null,
   compareLoading: false,
   compareError: "" as string,
+  // Seance state
+  seanceQuestion: "" as string,
+  seanceAnswer: null as SeanceResult | null,
+  // Error state for live-mode load
+  loadError: null as ViewerError | null,
+  // Retry callback for network errors
+  retryRepo: "" as string,
 };
 
 const THEMES = ["thermal"] as const;
@@ -138,6 +155,11 @@ async function boot() {
   state.entries = await (await fetch("./data/index.json")).json();
   state.entries.sort((a, b) => a.repo.localeCompare(b.repo));
   const want = new URLSearchParams(location.search).get("repo");
+  if (!want) {
+    // No repo in URL → show the landing screen
+    renderLanding(app, state.entries, (repo) => load(repo));
+    return;
+  }
   const first = state.entries.find((e) => e.repo === want) ?? state.entries.find((e) => e.repo === "request/request") ?? state.entries[0];
   await load(want && !state.entries.some((e) => e.repo === want) && /^[\w.-]+\/[\w.-]+$/.test(want) ? want : first.repo);
 }
@@ -148,27 +170,51 @@ async function liveHistory(repo: string, token?: string): Promise<Commit[]> {
   const hit = sessionStorage.getItem(key);
   if (hit) return JSON.parse(hit) as Commit[];
   const perPage = token ? 100 : 25;
+  let lastStatus = 0;
+  let resetAt: number | undefined;
   const list = await fetchGithubHistory(owner, name, {
     perPage,
     maxPages: 1,
-    fetchFn: (u, i) => {
+    fetchFn: async (u, i) => {
       const headers: Record<string, string> = {};
       if (token) headers["Authorization"] = `Bearer ${token}`;
-      return fetch(u, { ...i, headers: { ...(i as RequestInit)?.headers, ...headers } });
+      const res = await fetch(u, { ...i, headers: { ...(i as RequestInit)?.headers, ...headers } });
+      lastStatus = res.status;
+      const reset = res.headers.get("x-ratelimit-reset");
+      if (reset) resetAt = parseInt(reset, 10);
+      return res;
     },
+  }).catch((err: unknown) => {
+    // Classify HTTP-level errors that fetchGithubHistory throws
+    throw classifyError({ err, status: lastStatus || 0, resetAt, repo });
   });
-  if (!list.length) throw new Error("No commits found.");
+  if (!list.length) {
+    throw emptyRepoError(repo);
+  }
   try { sessionStorage.setItem(key, JSON.stringify(list)); } catch { /* quota */ }
   return list;
 }
 
 async function load(repo: string) {
+  // Validate format before hitting the network
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+    const errPanel = friendlyPanel(invalidRepoError(repo), { actionLabel: "Back to landing", actionData: "go-landing", actionValue: "1" });
+    app.innerHTML = `<div class="pane" style="max-width:520px;margin:60px auto;padding:40px">${errPanel}</div>`;
+    app.querySelector("[data-go-landing]")?.addEventListener("click", () => boot());
+    return;
+  }
+
   const e = state.entries.find((x) => x.repo === repo);
   state.repo = repo;
   state.sel = null;
   state.ghost = "";
   state.obituaryAuthor = "";
+  state.departedView = "obituaries";
   state.timelineIdx = 0;
+  state.loadError = null;
+  state.retryRepo = repo;
+  state.seanceQuestion = "";
+  state.seanceAnswer = null;
   shell();
   const canvas = document.querySelector(".canvas")!;
   canvas.insertAdjacentHTML("beforeend", `<div class="loading" id="ld">Raising ${esc(repo)}…</div>`);
@@ -178,12 +224,37 @@ async function load(repo: string) {
     const snap = unpack(packed);
     state.snap = snap;
     list = snap.commits;
+    if (!list.length) {
+      const ldEl = document.getElementById("ld");
+      if (ldEl) {
+        ldEl.innerHTML = friendlyPanel(emptyRepoError(repo), { actionLabel: "Back to landing", actionData: "go-landing", actionValue: "1" });
+        ldEl.querySelector("[data-go-landing]")?.addEventListener("click", () => boot());
+      }
+      return;
+    }
   } else {
     try {
       list = await liveHistory(repo, getToken());
     } catch (err) {
-      document.getElementById("ld")!.innerHTML = `Could not raise ${esc(repo)}. ${esc(err instanceof Error ? err.message : String(err))}<br><button class="btn1" id="back">Back to the crypt</button>`;
-      document.getElementById("back")!.addEventListener("click", () => load(state.entries[0].repo));
+      const ve: ViewerError = (err && typeof err === "object" && "kind" in err)
+        ? err as ViewerError
+        : classifyError({ err, status: 0 });
+      state.loadError = ve;
+      const ldEl = document.getElementById("ld");
+      if (ldEl) {
+        ldEl.innerHTML = friendlyPanel(ve, {
+          actionLabel: "Back to landing",
+          actionData: "go-landing",
+          actionValue: "1",
+          showTokenAction: ve.kind === "rateLimit",
+        });
+        ldEl.querySelector("[data-go-landing]")?.addEventListener("click", () => boot());
+        ldEl.querySelector("[data-state-retry]")?.addEventListener("click", () => load(state.retryRepo));
+        ldEl.querySelector("[data-state-token]")?.addEventListener("click", () => {
+          const row = document.getElementById("token-row");
+          if (row) { row.hidden = false; (document.getElementById("token-input") as HTMLInputElement | null)?.focus(); }
+        });
+      }
       return;
     }
   }
@@ -225,6 +296,8 @@ async function load(repo: string) {
   if (tabParam === "departed") state.tab = "departed";
   else if (tabParam === "curse") state.tab = "curse";
   else if (tabParam === "compare") state.tab = "compare";
+  else if (tabParam === "seance") state.tab = "seance";
+  else if (tabParam === "trend") state.tab = "trend";
   else state.tab = "dossier";
 
   renderMap();
@@ -267,7 +340,7 @@ function syncUrl() {
 function shell() {
   app.innerHTML = `
   <div class="bar">
-    <div class="mark">Exhume <i>ask the dead why</i></div>
+    <button class="mark" id="mark-home" aria-label="Return to landing">Exhume <i>ask the dead why</i></button>
     <nav class="crypt">${state.entries.map((e) => `<button data-repo="${esc(e.repo)}" aria-current="${e.repo === state.repo}">${esc(e.repo)}</button>`).join("")}</nav>
     <form class="summon" id="live"><input id="repoq" placeholder="owner/repo" aria-label="Summon any public GitHub repo" autocomplete="off" spellcheck="false" /><button type="submit">Raise</button></form>
     <div class="search"><input id="q" placeholder="Jump to a file…" autocomplete="off" spellcheck="false" /><ul id="res" hidden></ul></div>
@@ -295,13 +368,27 @@ function shell() {
     <aside class="board">
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="dossier">Summon</button>
-        <button role="tab" data-tab="departed">The departed</button>
+        <button role="tab" data-tab="departed">Departed</button>
         <button role="tab" data-tab="curse">Curse</button>
+        <button role="tab" data-tab="seance">Seance</button>
+        <button role="tab" data-tab="trend">Trend</button>
         <button role="tab" data-tab="compare">Compare</button>
       </div>
       <div class="pane" id="pane"></div>
     </aside>
   </div>`;
+
+  // Mark returns to landing
+  document.getElementById("mark-home")!.addEventListener("click", () => {
+    const u = new URL(location.href);
+    u.searchParams.delete("repo");
+    u.searchParams.delete("file");
+    u.searchParams.delete("dir");
+    u.searchParams.delete("tab");
+    u.searchParams.delete("at");
+    history.replaceState(null, "", u);
+    renderLanding(app, state.entries, (repo) => load(repo));
+  });
 
   app.querySelectorAll<HTMLButtonElement>(".crypt button").forEach((b) => b.addEventListener("click", () => load(b.dataset.repo!)));
   app.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((b) =>
@@ -316,6 +403,14 @@ function shell() {
     ev.preventDefault();
     const v = (document.getElementById("repoq") as HTMLInputElement).value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
     if (/^[\w.-]+\/[\w.-]+$/.test(v)) load(v);
+    else if (v) {
+      const pane = document.getElementById("pane");
+      if (pane) {
+        state.tab = "dossier";
+        pane.innerHTML = friendlyPanel(invalidRepoError(v), { actionLabel: "Clear", actionData: "action", actionValue: "clear" });
+        pane.querySelector("[data-action='clear']")?.addEventListener("click", () => { (document.getElementById("repoq") as HTMLInputElement).value = ""; renderBoard(); });
+      }
+    }
   });
 
   // Task 7: token toggle
@@ -515,6 +610,46 @@ function renderBoard() {
     pane.innerHTML = departedHtml();
   } else if (state.tab === "compare") {
     pane.innerHTML = compareHtml();
+  } else if (state.tab === "seance") {
+    const knownPaths = new Set([...state.viewRows.keys()]);
+    pane.innerHTML = seancePaneHtml(
+      { commits: state.viewCommits, knownPaths, onFilePick: (p) => select({ kind: "file", path: p }), onLoad: load },
+      state.seanceQuestion,
+      state.seanceAnswer,
+    );
+    wireSeance(pane, { commits: state.viewCommits, knownPaths, onFilePick: (p) => select({ kind: "file", path: p }), onLoad: load }, (q, result) => {
+      state.seanceQuestion = q;
+      state.seanceAnswer = result;
+      renderBoard();
+    });
+    wirePane(pane);
+    return; // already wired
+  } else if (state.tab === "trend") {
+    const data = state.viewCommits.length >= 40 ? hauntingSeries(state.viewCommits, 16) : [];
+    pane.innerHTML = trendPaneHtml(state.viewCommits);
+    wireTrend(pane, data, (isoDate) => {
+      // Click on trend point → scrub timeline to that date
+      const ms = Date.parse(isoDate);
+      if (isNaN(ms)) return;
+      let best = state.commits.length - 1;
+      for (let i = state.commits.length - 1; i >= 0; i--) {
+        if (Date.parse(state.commits[i].date) <= ms) { best = i; break; }
+        best = 0;
+      }
+      state.timelineIdx = best;
+      applyTimeline();
+      state.report = state.viewReport;
+      state.rows = state.viewRows;
+      syncUrl();
+      const lbl = document.getElementById("scrubber-label");
+      if (lbl) lbl.textContent = day(viewDate());
+      syncScrubber();
+      renderStrip();
+      renderMap();
+      renderBoard();
+    });
+    wirePane(pane);
+    return;
   } else {
     pane.innerHTML = state.sel ? (state.sel.kind === "file" ? fileHtml(state.sel.path) : dirHtml(state.sel.path)) : emptyHtml();
   }
@@ -564,7 +699,9 @@ function refLinks(refs: Array<{ kind: string; ref: string }>) {
 function fileHtml(path: string) {
   const row = state.viewRows.get(path);
   const w = whyExists(state.viewCommits, path);
-  if (!row || !w) return emptyHtml();
+  if (!row || !w) {
+    return friendlyPanel(noHistoryError(path), { actionLabel: "Back to map", actionData: "action", actionValue: "clear" });
+  }
   const g = ghostSet();
   const total = Object.values(w.authors).reduce((s, n) => s + n, 0);
   const goneShare = Object.entries(w.authors).filter(([n]) => g.has(n)).reduce((s, [, k]) => s + k, 0) / (total || 1);
@@ -651,6 +788,7 @@ function curseHtml(): string {
       <button class="btn1" id="dl-badge">Download SVG badge</button>
       <button class="btn2" id="copy-markdown">Copy README snippet</button>
       <button class="btn2" id="export-haunted">Export HAUNTED.md</button>
+      <button class="btn2" id="export-haunted-html">Download HTML report</button>
     </div>
     <p class="meta">Download the badge, commit it as haunted-badge.svg next to your README, then paste the snippet.</p>`;
 }
