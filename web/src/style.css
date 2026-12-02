@@ -301,3 +301,149 @@ a:hover { border-bottom-color: var(--brass); }
   text-transform: uppercase;
 }
 .btn-back:hover { color: var(--brass); }
+
+/* ── Task 4: Copy link button ──────────────────────────────────────────────── */
+.btn-copy-link {
+  margin-left: auto;
+  background: none;
+  border: 1px solid var(--brassline);
+  color: var(--brass);
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.btn-copy-link:hover { background: var(--brass); color: var(--btn-text); }
+
+/* ── Task 7: GitHub token row ──────────────────────────────────────────────── */
+.btn-token-toggle {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--bone-faint);
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 2px;
+  margin-left: auto;
+}
+.btn-token-toggle:hover { border-color: var(--bone-dim); color: var(--bone); }
+.btn-token-toggle[aria-expanded="true"] { color: var(--brass); border-color: var(--brass); }
+
+.token-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ink-2);
+  flex-wrap: wrap;
+}
+.token-label { font-size: 11px; color: var(--bone-faint); white-space: nowrap; }
+.token-input {
+  background: var(--ink);
+  border: 1px solid var(--line);
+  color: var(--bone);
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 12px;
+  width: 240px;
+  border-radius: 2px;
+  outline: none;
+}
+.token-input:focus { border-color: var(--brass); }
+.token-save, .token-clear { font-size: 11px; padding: 5px 10px; }
+.token-hint { font-size: 11px; color: var(--bone-faint); font-style: italic; }
+
+[data-theme="thermal"] .btn-token-toggle[aria-expanded="true"] { color: #fff6c8; border-color: #fff6c8; }
+[data-theme="thermal"] .token-input:focus { border-color: #fff6c8; }
+
+/* ── Task 6: Compare tab ───────────────────────────────────────────────────── */
+.compare-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 20px;
+}
+.compare-select {
+  background: var(--ink);
+  border: 1px solid var(--line);
+  color: var(--bone);
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 2px;
+  outline: none;
+  width: 100%;
+}
+.compare-select:focus { border-color: var(--brass); }
+.compare-live {
+  display: flex;
+  gap: 6px;
+}
+.compare-input {
+  flex: 1;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  color: var(--bone);
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 12px;
+  border-radius: 2px;
+  outline: none;
+}
+.compare-input:focus { border-color: var(--brass); }
+
+/* Compare metrics table */
+.cmp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 14px 0 8px;
+}
+.cmp-table thead th {
+  text-align: left;
+  color: var(--bone-faint);
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+.cmp-table thead th:not(:first-child) { text-align: right; padding-right: 0; max-width: 120px; word-break: break-all; }
+.cmp-metric {
+  color: var(--bone-faint);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  white-space: nowrap;
+  padding-right: 10px;
+}
+.cmp-cell {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+  min-width: 80px;
+}
+.cmp-val { color: var(--bone); display: block; }
+.cmp-bar-wrap { height: 2px; background: var(--line); margin-top: 4px; }
+.cmp-bar { height: 100%; }
+.cmp-bar-a { background: var(--brass); }
+.cmp-bar-b { background: var(--rust); }
+
+[data-theme="thermal"] .compare-select:focus,
+[data-theme="thermal"] .compare-input:focus { border-color: #fff6c8; }
+[data-theme="thermal"] .cmp-bar-a { background: #ffb12e; box-shadow: 0 0 6px rgba(255,177,46,.5); }
+[data-theme="thermal"] .cmp-bar-b { background: #ff3d6e; box-shadow: 0 0 6px rgba(255,61,110,.5); }
+[data-theme="thermal"] .cmp-val { color: #ffe9b8; }
+.token-row[hidden] { display: none; }
+#app:has(.token-row:not([hidden])) { grid-template-rows: auto auto 1fr; }

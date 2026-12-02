@@ -13,6 +13,9 @@ import {
   hauntedReport,
   obituary,
   whoToAsk,
+  badgeSvg,
+  badgeMarkdown,
+  compareRepos,
   type Commit,
   type Packed,
   type RepoReport,
@@ -35,7 +38,7 @@ const state = {
   rows: new Map<string, FileRow>(),
   sel: null as Sel | null,
   showDead: false,
-  tab: "dossier" as "dossier" | "departed" | "curse",
+  tab: "dossier" as "dossier" | "departed" | "curse" | "compare",
   ghost: "" as string,
   obituaryAuthor: "" as string,
   // Timeline: index into state.commits (0 = all commits shown)
@@ -44,6 +47,11 @@ const state = {
   viewCommits: [] as Commit[],
   viewReport: null as RepoReport | null,
   viewRows: new Map<string, FileRow>(),
+  // Compare tab state
+  compareRepo: "" as string,
+  compareCommits: null as Commit[] | null,
+  compareLoading: false,
+  compareError: "" as string,
 };
 
 const THEMES = ["thermal"] as const;
@@ -112,6 +120,17 @@ function syncScrubber() {
   label.textContent = d ? day(d) : "";
 }
 
+/* ── Task 7: GitHub token helpers ─────────────────────────────────────────── */
+
+function getToken(): string {
+  return sessionStorage.getItem("exhume:token") ?? "";
+}
+
+function setToken(t: string) {
+  if (t) sessionStorage.setItem("exhume:token", t);
+  else sessionStorage.removeItem("exhume:token");
+}
+
 async function boot() {
   const tq = new URLSearchParams(location.search).get("theme") as Theme | null;
   document.documentElement.dataset.theme = tq && (THEMES as readonly string[]).includes(tq) ? tq : "thermal";
@@ -123,12 +142,21 @@ async function boot() {
   await load(want && !state.entries.some((e) => e.repo === want) && /^[\w.-]+\/[\w.-]+$/.test(want) ? want : first.repo);
 }
 
-async function liveHistory(repo: string): Promise<Commit[]> {
+async function liveHistory(repo: string, token?: string): Promise<Commit[]> {
   const [owner, name] = repo.split("/");
   const key = `exhume:${repo}`;
   const hit = sessionStorage.getItem(key);
   if (hit) return JSON.parse(hit) as Commit[];
-  const list = await fetchGithubHistory(owner, name, { perPage: 25, maxPages: 1, fetchFn: (u, i) => fetch(u, i) });
+  const perPage = token ? 100 : 25;
+  const list = await fetchGithubHistory(owner, name, {
+    perPage,
+    maxPages: 1,
+    fetchFn: (u, i) => {
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      return fetch(u, { ...i, headers: { ...(i as RequestInit)?.headers, ...headers } });
+    },
+  });
   if (!list.length) throw new Error("No commits found.");
   try { sessionStorage.setItem(key, JSON.stringify(list)); } catch { /* quota */ }
   return list;
@@ -152,7 +180,7 @@ async function load(repo: string) {
     list = snap.commits;
   } else {
     try {
-      list = await liveHistory(repo);
+      list = await liveHistory(repo, getToken());
     } catch (err) {
       document.getElementById("ld")!.innerHTML = `Could not raise ${esc(repo)}. ${esc(err instanceof Error ? err.message : String(err))}<br><button class="btn1" id="back">Back to the crypt</button>`;
       document.getElementById("back")!.addEventListener("click", () => load(state.entries[0].repo));
@@ -166,7 +194,6 @@ async function load(repo: string) {
   const qp = new URLSearchParams(location.search);
   const atParam = qp.get("at");
   if (atParam) {
-    // Find the last commit index on or before the given date
     const atMs = Date.parse(atParam);
     if (!isNaN(atMs)) {
       let best = state.commits.length - 1;
@@ -183,9 +210,10 @@ async function load(repo: string) {
   state.rows = state.viewRows;
 
   document.getElementById("ld")?.remove();
-  const url = new URL(location.href);
-  url.searchParams.set("repo", repo);
-  history.replaceState(null, "", url);
+
+  // Task 4: sync URL for repo
+  syncUrl();
+
   renderStrip();
   syncScrubber();
 
@@ -196,11 +224,44 @@ async function load(repo: string) {
   const tabParam = qp.get("tab");
   if (tabParam === "departed") state.tab = "departed";
   else if (tabParam === "curse") state.tab = "curse";
+  else if (tabParam === "compare") state.tab = "compare";
   else state.tab = "dossier";
 
   renderMap();
   renderBoard();
   if (qp.get("resurrect") && state.sel) resurrect(state.sel.path);
+}
+
+/* ── Task 4: URL sync ─────────────────────────────────────────────────────── */
+
+function syncUrl() {
+  const u = new URL(location.href);
+  u.searchParams.set("repo", state.repo);
+
+  if (state.sel?.kind === "file") {
+    u.searchParams.set("file", state.sel.path);
+    u.searchParams.delete("dir");
+  } else if (state.sel?.kind === "dir") {
+    u.searchParams.set("dir", state.sel.path);
+    u.searchParams.delete("file");
+  } else {
+    u.searchParams.delete("file");
+    u.searchParams.delete("dir");
+  }
+
+  if (state.tab !== "dossier") {
+    u.searchParams.set("tab", state.tab);
+  } else {
+    u.searchParams.delete("tab");
+  }
+
+  if (state.timelineIdx > 0 && state.timelineIdx < state.commits.length - 1) {
+    u.searchParams.set("at", day(viewDate()));
+  } else {
+    u.searchParams.delete("at");
+  }
+
+  history.replaceState(null, "", u);
 }
 
 function shell() {
@@ -210,6 +271,14 @@ function shell() {
     <nav class="crypt">${state.entries.map((e) => `<button data-repo="${esc(e.repo)}" aria-current="${e.repo === state.repo}">${esc(e.repo)}</button>`).join("")}</nav>
     <form class="summon" id="live"><input id="repoq" placeholder="owner/repo" aria-label="Summon any public GitHub repo" autocomplete="off" spellcheck="false" /><button type="submit">Raise</button></form>
     <div class="search"><input id="q" placeholder="Jump to a file…" autocomplete="off" spellcheck="false" /><ul id="res" hidden></ul></div>
+    <button class="btn-token-toggle" id="token-toggle" aria-expanded="false" title="Set GitHub token for higher rate limits">Token</button>
+  </div>
+  <div class="token-row" id="token-row" hidden>
+    <label class="token-label">GitHub token (stays in this browser tab only):</label>
+    <input class="token-input" id="token-input" type="password" placeholder="ghp_…" autocomplete="off" spellcheck="false" value="${esc(getToken())}" />
+    <button class="btn2 token-save" id="token-save">Save</button>
+    <button class="btn2 token-clear" id="token-clear">Clear</button>
+    <span class="token-hint" id="token-hint"></span>
   </div>
   <div class="stage">
     <div class="map">
@@ -228,13 +297,19 @@ function shell() {
         <button role="tab" data-tab="dossier">Summon</button>
         <button role="tab" data-tab="departed">The departed</button>
         <button role="tab" data-tab="curse">Curse</button>
+        <button role="tab" data-tab="compare">Compare</button>
       </div>
       <div class="pane" id="pane"></div>
     </aside>
   </div>`;
+
   app.querySelectorAll<HTMLButtonElement>(".crypt button").forEach((b) => b.addEventListener("click", () => load(b.dataset.repo!)));
   app.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((b) =>
-    b.addEventListener("click", () => { state.tab = b.dataset.tab as typeof state.tab; renderBoard(); }),
+    b.addEventListener("click", () => {
+      state.tab = b.dataset.tab as typeof state.tab;
+      syncUrl();
+      renderBoard();
+    }),
   );
   wireSearch();
   document.getElementById("live")!.addEventListener("submit", (ev) => {
@@ -242,6 +317,31 @@ function shell() {
     const v = (document.getElementById("repoq") as HTMLInputElement).value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
     if (/^[\w.-]+\/[\w.-]+$/.test(v)) load(v);
   });
+
+  // Task 7: token toggle
+  document.getElementById("token-toggle")!.addEventListener("click", () => {
+    const row = document.getElementById("token-row")!;
+    const btn = document.getElementById("token-toggle")!;
+    const hidden = row.hidden;
+    row.hidden = !hidden;
+    btn.setAttribute("aria-expanded", String(hidden));
+    if (hidden) (document.getElementById("token-input") as HTMLInputElement).focus();
+  });
+  document.getElementById("token-save")!.addEventListener("click", () => {
+    const val = (document.getElementById("token-input") as HTMLInputElement).value.trim();
+    setToken(val);
+    const hint = document.getElementById("token-hint")!;
+    hint.textContent = val ? "Saved. Live repos will fetch 100 commits." : "Cleared.";
+    setTimeout(() => { hint.textContent = ""; }, 2500);
+  });
+  document.getElementById("token-clear")!.addEventListener("click", () => {
+    setToken("");
+    (document.getElementById("token-input") as HTMLInputElement).value = "";
+    const hint = document.getElementById("token-hint")!;
+    hint.textContent = "Cleared.";
+    setTimeout(() => { hint.textContent = ""; }, 2000);
+  });
+
   document.querySelectorAll("body > .fx, body > .themes").forEach((n) => n.remove());
   document.body.insertAdjacentHTML("beforeend", `<div class="fx paper"></div><div class="fx crt"></div>`);
   document.querySelectorAll<HTMLButtonElement>(".themes button").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.t as Theme)));
@@ -255,14 +355,7 @@ function shell() {
     applyTimeline();
     state.report = state.viewReport;
     state.rows = state.viewRows;
-    // Update the at= URL param
-    const u = new URL(location.href);
-    if (state.timelineIdx === 0) {
-      u.searchParams.delete("at");
-    } else {
-      u.searchParams.set("at", day(viewDate()));
-    }
-    history.replaceState(null, "", u);
+    syncUrl();
     const lbl = document.getElementById("scrubber-label");
     if (lbl) lbl.textContent = day(viewDate());
     renderStrip();
@@ -270,8 +363,6 @@ function shell() {
     renderBoard();
   }, 120);
 
-  // We use an immediately-wired input event; the actual handler is attached after scrubber exists in DOM
-  // (scrubber is in the shell HTML so it exists now)
   document.getElementById("scrubber")?.addEventListener("input", (ev) => {
     const val = parseInt((ev.target as HTMLInputElement).value, 10);
     const lbl = document.getElementById("scrubber-label");
@@ -301,8 +392,34 @@ function renderStrip() {
     <span><b>${r.ghosts.length}</b> departed authors</span>
     <span><b>${haunted}</b> haunted files</span>
     <span><b>${r.deleted.length.toLocaleString()}</b> buried</span>
-    <label><input type="checkbox" id="dead" ${state.showDead ? "checked" : ""}/> show the dead</label>`;
+    <label><input type="checkbox" id="dead" ${state.showDead ? "checked" : ""}/> show the dead</label>
+    <button class="btn-copy-link" id="copy-link" title="Copy shareable link">Copy link</button>`;
+
   document.getElementById("dead")!.addEventListener("change", (e) => { state.showDead = (e.target as HTMLInputElement).checked; renderMap(); });
+
+  // Task 4: Copy link button
+  document.getElementById("copy-link")!.addEventListener("click", async (ev) => {
+    syncUrl();
+    const url = location.href;
+    const btn = ev.currentTarget as HTMLButtonElement;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        // Fallback: select a temporary input
+        const inp = document.createElement("input");
+        inp.value = url;
+        inp.style.position = "fixed"; inp.style.opacity = "0";
+        document.body.appendChild(inp);
+        inp.select();
+        document.execCommand("copy");
+        inp.remove();
+      }
+      const orig = btn.textContent!;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    } catch { /* ignore */ }
+  });
 
   // Set scrubber range endpoints
   const startEl = document.getElementById("scrubber-start");
@@ -383,6 +500,7 @@ function select(s: Sel) {
   state.sel = s;
   state.tab = "dossier";
   state.obituaryAuthor = "";
+  syncUrl();
   renderMap();
   renderBoard();
 }
@@ -395,6 +513,8 @@ function renderBoard() {
     pane.innerHTML = curseHtml();
   } else if (state.tab === "departed") {
     pane.innerHTML = departedHtml();
+  } else if (state.tab === "compare") {
+    pane.innerHTML = compareHtml();
   } else {
     pane.innerHTML = state.sel ? (state.sel.kind === "file" ? fileHtml(state.sel.path) : dirHtml(state.sel.path)) : emptyHtml();
   }
@@ -498,7 +618,18 @@ function dirHtml(prefix: string) {
     </div>`;
 }
 
-/* ── Task 6: Curse tab ───────────────────────────────────────────────────── */
+/* ── Task 5 + 6: Curse tab with badge export ─────────────────────────────── */
+
+function buildBadgeReport() {
+  const r = state.viewReport!;
+  const alive = r.files.filter((f) => f.alive);
+  const haunted = alive.filter((f) => f.haunting === "haunted").length;
+  return {
+    files: alive.length,
+    departed: r.ghosts.length,
+    hauntedShare: alive.length > 0 ? haunted / alive.length : 0,
+  };
+}
 
 function curseHtml(): string {
   const entries = curseList(state.viewCommits, 15);
@@ -511,27 +642,183 @@ function curseHtml(): string {
       <div class="curse-reason">${esc(e.reason)}</div>
     </div>`;
   }).join("");
+
   return `
     <p class="eyebrow">Curse list</p>
     <p class="verdict">Top <em>${entries.length} files</em> ranked by risk score.</p>
     <div class="curse-list">${rows || '<p class="meta">No cursed files in this slice.</p>'}</div>
     <div class="actions">
+      <button class="btn1" id="dl-badge">Download SVG badge</button>
+      <button class="btn2" id="copy-markdown">Copy README snippet</button>
       <button class="btn2" id="export-haunted">Export HAUNTED.md</button>
-    </div>`;
+    </div>
+    <p class="meta">Download the badge, commit it as haunted-badge.svg next to your README, then paste the snippet.</p>`;
 }
 
-/* ── Task 7: Departed tab with obituary pane ─────────────────────────────── */
+/* ── Task 6: Compare tab ─────────────────────────────────────────────────── */
+
+function compareHtml(): string {
+  const otherRepos = state.entries.filter((e) => e.repo !== state.repo);
+
+  const repoOptions = otherRepos.map((e) =>
+    `<option value="${esc(e.repo)}" ${state.compareRepo === e.repo ? "selected" : ""}>${esc(e.repo)}</option>`
+  ).join("");
+
+  if (state.compareLoading) {
+    return `
+      <p class="eyebrow">Compare</p>
+      <p class="verdict" style="font-size:15px">Raising <em>${esc(state.compareRepo)}</em>…</p>`;
+  }
+
+  if (state.compareError) {
+    return `
+      <p class="eyebrow">Compare</p>
+      <p class="verdict" style="font-size:15px; color:var(--rust)">Could not raise repo.</p>
+      <p class="meta">${esc(state.compareError)}</p>
+      <div class="compare-picker">
+        <select class="compare-select" id="cmp-select">${repoOptions}</select>
+        <form class="compare-live" id="cmp-live"><input id="cmp-repoq" class="compare-input" placeholder="owner/repo" autocomplete="off" spellcheck="false"/><button class="btn2" type="submit">Raise</button></form>
+      </div>`;
+  }
+
+  const result = state.compareCommits
+    ? compareRepos(state.viewCommits, state.compareCommits)
+    : null;
+
+  const pickerHtml = `
+    <div class="compare-picker">
+      <select class="compare-select" id="cmp-select">
+        <option value="">— pick a repo from the crypt —</option>
+        ${repoOptions}
+      </select>
+      <form class="compare-live" id="cmp-live">
+        <input id="cmp-repoq" class="compare-input" placeholder="owner/repo" autocomplete="off" spellcheck="false"/>
+        <button class="btn2" type="submit">Raise</button>
+      </form>
+    </div>`;
+
+  if (!result) {
+    return `
+      <p class="eyebrow">Compare</p>
+      <p class="verdict" style="font-size:15px">Pick a second repo to compare.</p>
+      ${pickerHtml}`;
+  }
+
+  const { a, b, verdict } = result;
+
+  const pct = (v: number, max: number) => max > 0 ? Math.round((v / max) * 100) : 0;
+
+  const metricRows = [
+    {
+      label: "Commits",
+      av: a.commits, bv: b.commits,
+      fmt: (v: number) => v.toLocaleString(),
+      max: Math.max(a.commits, b.commits),
+    },
+    {
+      label: "Alive files",
+      av: a.files, bv: b.files,
+      fmt: (v: number) => v.toLocaleString(),
+      max: Math.max(a.files, b.files),
+    },
+    {
+      label: "Haunted share",
+      av: a.hauntedShare, bv: b.hauntedShare,
+      fmt: (v: number) => `${(v * 100).toFixed(0)}%`,
+      max: 1,
+    },
+    {
+      label: "Avg decay",
+      av: a.avgDecay, bv: b.avgDecay,
+      fmt: (v: number) => v.toFixed(2),
+      max: 1,
+    },
+    {
+      label: "Departed authors",
+      av: a.departed, bv: b.departed,
+      fmt: (v: number) => v.toLocaleString(),
+      max: Math.max(a.departed, b.departed),
+    },
+    {
+      label: "Bus-factor-one share",
+      av: a.busFactorOneShare, bv: b.busFactorOneShare,
+      fmt: (v: number) => `${(v * 100).toFixed(0)}%`,
+      max: 1,
+    },
+  ];
+
+  const tableHtml = `
+    <table class="cmp-table">
+      <thead><tr><th>Metric</th><th>${esc(state.repo)}</th><th>${esc(state.compareRepo)}</th></tr></thead>
+      <tbody>
+        ${metricRows.map((row) => `
+          <tr>
+            <td class="cmp-metric">${esc(row.label)}</td>
+            <td class="cmp-cell">
+              <span class="cmp-val">${row.fmt(row.av)}</span>
+              <div class="cmp-bar-wrap"><div class="cmp-bar cmp-bar-a" style="width:${pct(row.av, row.max)}%"></div></div>
+            </td>
+            <td class="cmp-cell">
+              <span class="cmp-val">${row.fmt(row.bv)}</span>
+              <div class="cmp-bar-wrap"><div class="cmp-bar cmp-bar-b" style="width:${pct(row.bv, row.max)}%"></div></div>
+            </td>
+          </tr>`).join("")}
+      </tbody>
+    </table>`;
+
+  const cursedA = a.topCursed.length
+    ? `<section><h3>${esc(state.repo)} — most cursed</h3>${a.topCursed.map((e) => `<div class="curse-row"><div class="curse-path">${esc(e.path)}<span class="badge ${e.haunting}">${e.haunting}</span></div><div class="curse-reason">${esc(e.reason)}</div></div>`).join("")}</section>`
+    : "";
+  const cursedB = b.topCursed.length
+    ? `<section><h3>${esc(state.compareRepo)} — most cursed</h3>${b.topCursed.map((e) => `<div class="curse-row"><div class="curse-path">${esc(e.path)}<span class="badge ${e.haunting}">${e.haunting}</span></div><div class="curse-reason">${esc(e.reason)}</div></div>`).join("")}</section>`
+    : "";
+
+  return `
+    <p class="eyebrow">Compare</p>
+    <p class="verdict">${esc(verdict)}</p>
+    ${pickerHtml}
+    ${tableHtml}
+    ${cursedA}
+    ${cursedB}`;
+}
+
+async function loadCompareRepo(repo: string) {
+  if (!repo) return;
+  state.compareRepo = repo;
+  state.compareLoading = true;
+  state.compareError = "";
+  state.compareCommits = null;
+  renderBoard();
+
+  try {
+    const e = state.entries.find((x) => x.repo === repo);
+    let list: Commit[];
+    if (e) {
+      const packed: Packed = await (await fetch(`./data/${e.file}`)).json();
+      const snap = unpack(packed);
+      list = snap.commits;
+    } else {
+      list = await liveHistory(repo, getToken());
+    }
+    state.compareCommits = chronological(list);
+  } catch (err) {
+    state.compareError = err instanceof Error ? err.message : String(err);
+  }
+
+  state.compareLoading = false;
+  renderBoard();
+}
+
+/* ── Departed tab with obituary pane ─────────────────────────────────────── */
 
 function obituaryHtml(author: string): string {
   const obit = obituary(state.viewCommits, author);
   if (!obit) return departedHtml();
 
-  // who-to-ask style note: list files this author solely owns
   const soleNote = obit.solelyOwned.length
     ? `<section><h3>Solely owns</h3>${obit.solelyOwned.slice(0, 8).map((p) => `<div class="spirit btn" data-pick="${esc(p)}"><span class="n">${esc(p)}</span></div>`).join("")}</section>`
     : "";
 
-  // Who to ask for a sample of their files (show top contributors for first solely-owned file if any)
   let whoNote = "";
   if (obit.solelyOwned.length) {
     const path = obit.solelyOwned[0];
@@ -579,17 +866,37 @@ function departedHtml() {
 
 function wirePane(pane: HTMLElement) {
   pane.querySelectorAll<HTMLElement>("[data-pick]").forEach((el) => el.addEventListener("click", () => select({ kind: "file", path: el.dataset.pick! })));
-  // data-ghost keeps the old last-words card behaviour (clicking in the lastWords card)
   pane.querySelectorAll<HTMLElement>("[data-ghost]").forEach((el) => el.addEventListener("click", () => { state.ghost = el.dataset.ghost!; state.tab = "departed"; state.obituaryAuthor = ""; renderBoard(); }));
-  // data-obit opens the full obituary pane
   pane.querySelectorAll<HTMLElement>("[data-obit]").forEach((el) => el.addEventListener("click", () => { state.obituaryAuthor = el.dataset.obit!; state.tab = "departed"; renderBoard(); }));
-  // back button in obituary
   pane.querySelectorAll<HTMLElement>("[data-obit-back]").forEach((el) => el.addEventListener("click", () => { state.obituaryAuthor = ""; renderBoard(); }));
   pane.querySelectorAll<HTMLElement>("[data-resurrect]").forEach((el) => el.addEventListener("click", () => resurrect(el.dataset.resurrect!)));
   pane.querySelectorAll<HTMLElement>("[data-copy]").forEach((el) => el.addEventListener("click", async () => {
     await navigator.clipboard?.writeText(el.dataset.copy!);
     const t = el.textContent; el.textContent = "Copied"; setTimeout(() => (el.textContent = t), 1200);
   }));
+
+  // Task 5: Download SVG badge
+  pane.querySelector("#dl-badge")?.addEventListener("click", () => {
+    const report = buildBadgeReport();
+    const svg = badgeSvg(report);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    a.download = "haunted-badge.svg";
+    a.click();
+  });
+
+  // Task 5: Copy Markdown
+  pane.querySelector("#copy-markdown")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    const report = buildBadgeReport();
+    // Relative path: the user downloads the SVG and commits it beside their README.
+    const md = badgeMarkdown("./haunted-badge.svg", report);
+    await navigator.clipboard?.writeText(md);
+    const orig = btn.textContent!;
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+  });
+
   // Export HAUNTED.md
   pane.querySelector("#export-haunted")?.addEventListener("click", () => {
     const md = hauntedReport(state.viewCommits);
@@ -597,6 +904,19 @@ function wirePane(pane: HTMLElement) {
     a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
     a.download = "HAUNTED.md";
     a.click();
+  });
+
+  // Task 6: Compare tab wiring
+  const cmpSelect = pane.querySelector<HTMLSelectElement>("#cmp-select");
+  cmpSelect?.addEventListener("change", () => {
+    const v = cmpSelect.value;
+    if (v) loadCompareRepo(v);
+  });
+  const cmpLive = pane.querySelector<HTMLFormElement>("#cmp-live");
+  cmpLive?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const v = (pane.querySelector("#cmp-repoq") as HTMLInputElement).value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+    if (/^[\w.-]+\/[\w.-]+$/.test(v)) loadCompareRepo(v);
   });
 }
 

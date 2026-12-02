@@ -8,7 +8,7 @@ It is three things that share one engine:
 
 | | |
 |---|---|
-| **MCP server** | Kiro (or any MCP client) calls `why_exists`, `hotspots`, `ghosts`, `bus_factor`, `time_travel`, `last_words`, `resurrect_bundle`, `curse_list`, `obituary`, `who_to_ask` and `haunted_report` while it works on your code. |
+| **MCP server** | Kiro (or any MCP client) calls `why_exists`, `hotspots`, `ghosts`, `bus_factor`, `time_travel`, `last_words`, `resurrect_bundle`, `curse_list`, `obituary`, `who_to_ask`, `haunted_report` and `compare_repos` while it works on your code. |
 | **Spirit board** | A map of a repo where every file is tinted by decay. Click a file to summon its story: birth, last touch, the people who wrote it and whether they are still around, turning points, linked issues. |
 | **Resurrect** | Pick a dead module and Exhume writes a Kiro spec (requirements, design, tasks) and a steering note from its history, each requirement citing the commit it came from. |
 
@@ -54,6 +54,7 @@ Then ask Kiro: *"Why does `src/billing/retry.ts` exist, and is it safe to delete
 | `obituary` | A departed author's dates, commit count, last words and the files only they ever owned |
 | `who_to_ask` | Who to ask about a file, living contributors first, the departed marked as such |
 | `haunted_report` | A shareable HAUNTED.md for the whole repo (also `npm run report -- <path>`) |
+| `compare_repos` | Two repos side by side: commits, haunted share, decay, departed authors, bus factor, top cursed files |
 
 ## Run it
 
@@ -89,3 +90,10 @@ Only repos in the crypt open in the viewer today. Live GitHub mode is the next t
 ## License
 
 MIT
+
+## Share, compare, badge
+
+- **Copy link** in the viewer encodes repo, file, tab and timeline position in the URL.
+- **Compare** tab: pick a second repo from the crypt or raise any `owner/repo`.
+- **Badge**: `npm run badge -- <path>` or the Curse tab writes `haunted-badge.svg`. Commit it next to your README and paste the snippet.
+- **GitHub token** (optional): paste one in the viewer to raise live mode from 25 to 100 commits. It is kept in `sessionStorage` for the tab only and sent only to api.github.com.
