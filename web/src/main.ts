@@ -34,7 +34,7 @@ const state = {
   ghost: "" as string,
 };
 
-const THEMES = ["thermal", "xray", "specimen", "crypt"] as const;
+const THEMES = ["thermal"] as const;
 type Theme = (typeof THEMES)[number];
 const RAMPS: Record<string, string[]> = {
   crypt: ["#d8cfb8", "#a89c7a", "#7a6249", "#4a362e", "#261d19"],
@@ -136,7 +136,7 @@ function shell() {
   );
   wireSearch();
   document.querySelectorAll("body > .fx, body > .themes").forEach((n) => n.remove());
-  document.body.insertAdjacentHTML("beforeend", `<div class="fx paper"></div><div class="fx crt"></div><div class="themes">${THEMES.map((t) => `<button data-t="${t}" aria-pressed="${t === theme()}">${t}</button>`).join("")}</div>`);
+  document.body.insertAdjacentHTML("beforeend", `<div class="fx paper"></div><div class="fx crt"></div>`);
   document.querySelectorAll<HTMLButtonElement>(".themes button").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.t as Theme)));
   const cv = document.getElementById("canvas")!;
   cv.addEventListener("mousemove", (e) => { const r = cv.getBoundingClientRect(); const l = document.getElementById("lantern")!; l.style.setProperty("--mx", e.clientX - r.left + "px"); l.style.setProperty("--my", e.clientY - r.top + "px"); });
