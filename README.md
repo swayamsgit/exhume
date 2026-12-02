@@ -53,8 +53,13 @@ Then ask Kiro: *"Why does `src/billing/retry.ts` exist, and is it safe to delete
 | `curse_list` | The riskiest files, ranked by a 0 to 100 curse score with the reason for each |
 | `obituary` | A departed author's dates, commit count, last words and the files only they ever owned |
 | `who_to_ask` | Who to ask about a file, living contributors first, the departed marked as such |
-| `haunted_report` | A shareable HAUNTED.md for the whole repo (also `npm run report -- <path>`) |
+| `haunted_report` | A shareable HAUNTED.md (or self-contained HTML with `format: "html"`) for the whole repo (also `npm run report -- <path>`) |
 | `compare_repos` | Two repos side by side: commits, haunted share, decay, departed authors, bus factor, top cursed files |
+| `last_words_wall` | Final commit messages from every departed contributor, ordered most recent departure first |
+| `if_leaves` | Files that would become orphaned or drop to bus factor 1 if a given author left |
+| `haunting_series` | Trend data: haunted share, departed count, bus-factor-one share at evenly spaced points across the repo's life |
+| `seance` | Ask a plain-English question; a deterministic router answers from git history with no LLM or network call |
+| `write_spec` | Write a resurrect bundle into `.kiro/specs/<slug>/` under the local repo (requires approval) |
 
 ## Run it
 
@@ -66,6 +71,8 @@ npm run snapshot         # rebuild the packed histories in web/public/data
 npm run web:dev          # the spirit board on localhost
 npm run web:build        # static site in web/dist
 ```
+
+`npm run report -- <path>` writes `HAUNTED.md` to the repo root. Add `--html` to get a self-contained `HAUNTED.html` instead.
 
 Requires Node 20+ and git.
 
