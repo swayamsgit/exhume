@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Refresh the crypt",
+  "description": "Manually rebuild the packed history snapshots the viewer ships with.",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Run `npm run snapshot` to rebuild web/public/data from the repos listed in scripts/snapshot.ts, then run `npm run web:build` and tell me how many commits and files each snapshot holds."
+  }
+}

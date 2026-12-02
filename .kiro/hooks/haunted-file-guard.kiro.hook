@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Haunted file guard",
+  "description": "When a source file is saved, ask Exhume whether it is haunted and surface why it exists before more changes pile on.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/**/*.ts", "web/src/**/*.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Use the exhume MCP server. Call hotspots with limit 20. If the file I just saved appears in that list, call why_exists on it and give me three lines: who wrote it, the turning point that matters most, and anything I must not break. If it is not listed, say nothing."
+  }
+}
