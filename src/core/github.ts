@@ -65,7 +65,7 @@ function ghFileToChange(f: GHFile): FileChange | null {
 export async function fetchGithubHistory(
   owner: string,
   repo: string,
-  opts: FetchGithubOptions = {},
+  opts: FetchGithubOptions,
 ): Promise<Commit[]> {
   const { perPage = 100, maxPages = 1, token, fetchFn } = opts;
 

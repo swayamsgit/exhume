@@ -3,6 +3,7 @@ import { hierarchy, treemap, treemapSquarify, type HierarchyRectangularNode } fr
 import {
   buildFileIndex,
   buildReport,
+  fetchGithubHistory,
   chronological,
   lastWords,
   resurrectBundle,
@@ -79,21 +80,44 @@ async function boot() {
   state.entries.sort((a, b) => a.repo.localeCompare(b.repo));
   const want = new URLSearchParams(location.search).get("repo");
   const first = state.entries.find((e) => e.repo === want) ?? state.entries.find((e) => e.repo === "request/request") ?? state.entries[0];
-  await load(first.repo);
+  await load(want && !state.entries.some((e) => e.repo === want) && /^[\w.-]+\/[\w.-]+$/.test(want) ? want : first.repo);
+}
+
+async function liveHistory(repo: string): Promise<Commit[]> {
+  const [owner, name] = repo.split("/");
+  const key = `exhume:${repo}`;
+  const hit = sessionStorage.getItem(key);
+  if (hit) return JSON.parse(hit) as Commit[];
+  const list = await fetchGithubHistory(owner, name, { perPage: 25, maxPages: 1, fetchFn: (u, i) => fetch(u, i) });
+  if (!list.length) throw new Error("No commits found.");
+  try { sessionStorage.setItem(key, JSON.stringify(list)); } catch { /* quota */ }
+  return list;
 }
 
 async function load(repo: string) {
-  const e = state.entries.find((x) => x.repo === repo)!;
+  const e = state.entries.find((x) => x.repo === repo);
   state.repo = repo;
   state.sel = null;
   state.ghost = "";
   shell();
   const canvas = document.querySelector(".canvas")!;
   canvas.insertAdjacentHTML("beforeend", `<div class="loading" id="ld">Raising ${esc(repo)}…</div>`);
-  const packed: Packed = await (await fetch(`./data/${e.file}`)).json();
-  const snap = unpack(packed);
-  state.snap = snap;
-  state.commits = chronological(snap.commits);
+  let list: Commit[];
+  if (e) {
+    const packed: Packed = await (await fetch(`./data/${e.file}`)).json();
+    const snap = unpack(packed);
+    state.snap = snap;
+    list = snap.commits;
+  } else {
+    try {
+      list = await liveHistory(repo);
+    } catch (err) {
+      document.getElementById("ld")!.innerHTML = `Could not raise ${esc(repo)}. ${esc(err instanceof Error ? err.message : String(err))}<br><button class="btn1" id="back">Back to the crypt</button>`;
+      document.getElementById("back")!.addEventListener("click", () => load(state.entries[0].repo));
+      return;
+    }
+  }
+  state.commits = chronological(list);
   state.bySha = new Map(state.commits.map((c) => [c.sha, c]));
   state.report = buildReport(state.commits);
   state.rows = new Map(state.report.files.map((f) => [f.path, f]));
@@ -117,6 +141,7 @@ function shell() {
   <div class="bar">
     <div class="mark">Exhume <i>ask the dead why</i></div>
     <nav class="crypt">${state.entries.map((e) => `<button data-repo="${esc(e.repo)}" aria-current="${e.repo === state.repo}">${esc(e.repo)}</button>`).join("")}</nav>
+    <form class="summon" id="live"><input id="repoq" placeholder="owner/repo" aria-label="Summon any public GitHub repo" autocomplete="off" spellcheck="false" /><button type="submit">Raise</button></form>
     <div class="search"><input id="q" placeholder="Jump to a file…" autocomplete="off" spellcheck="false" /><ul id="res" hidden></ul></div>
   </div>
   <div class="stage">
@@ -135,6 +160,11 @@ function shell() {
     b.addEventListener("click", () => { state.tab = b.dataset.tab as typeof state.tab; renderBoard(); }),
   );
   wireSearch();
+  document.getElementById("live")!.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const v = (document.getElementById("repoq") as HTMLInputElement).value.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+    if (/^[\w.-]+\/[\w.-]+$/.test(v)) load(v);
+  });
   document.querySelectorAll("body > .fx, body > .themes").forEach((n) => n.remove());
   document.body.insertAdjacentHTML("beforeend", `<div class="fx paper"></div><div class="fx crt"></div>`);
   document.querySelectorAll<HTMLButtonElement>(".themes button").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.t as Theme)));
