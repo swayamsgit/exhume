@@ -6,4 +6,4 @@
 - [x] 4. Departed tab: Last words toggle; obituary "If they leave"
 - [x] 5. Trend tab chart with hover and click-to-scrub
 - [x] 6. Curse/dossier exports: HTML report, GitHub issue link, share card PNG
-- [ ] 7. Wire friendly states into live mode, file summon, search, seance; build and test
+- [x] 7. Wire friendly states into live mode, file summon, search, seance; build and test

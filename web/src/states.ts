@@ -65,12 +65,7 @@ export function classifyError(opts: {
       status,
       resetAt,
     };
-    if (resetAt) {
-      const resetDate = new Date(resetAt * 1000);
-      const hh = resetDate.getHours().toString().padStart(2, "0");
-      const mm = resetDate.getMinutes().toString().padStart(2, "0");
-      base.detail = `Anonymous limit reached. Resets at ${hh}:${mm} local time.`;
-    }
+    // The panel renders the reset time separately, so keep the detail generic.
     return base;
   }
 

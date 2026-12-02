@@ -161,8 +161,10 @@ async function boot() {
     renderLanding(app, state.entries, (repo) => load(repo));
     return;
   }
-  const first = state.entries.find((e) => e.repo === want) ?? state.entries.find((e) => e.repo === "request/request") ?? state.entries[0];
-  await load(want && !state.entries.some((e) => e.repo === want) && /^[\w.-]+\/[\w.-]+$/.test(want) ? want : first.repo);
+  // Crypt entries load from bundled data; anything else goes through live
+  // mode, and load() validates the slug first so invalid text gets the
+  // friendly panel instead of silently falling back to a default repo.
+  await load(want);
 }
 
 async function liveHistory(repo: string, token?: string): Promise<Commit[]> {
@@ -197,14 +199,6 @@ async function liveHistory(repo: string, token?: string): Promise<Commit[]> {
 }
 
 async function load(repo: string) {
-  // Validate format before hitting the network
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-    const errPanel = friendlyPanel(invalidRepoError(repo), { actionLabel: "Back to landing", actionData: "go-landing", actionValue: "1" });
-    app.innerHTML = `<div class="pane" style="max-width:520px;margin:60px auto;padding:40px">${errPanel}</div>`;
-    app.querySelector("[data-go-landing]")?.addEventListener("click", () => boot());
-    return;
-  }
-
   const e = state.entries.find((x) => x.repo === repo);
   state.repo = repo;
   state.sel = null;
@@ -218,6 +212,14 @@ async function load(repo: string) {
   state.seanceAnswer = null;
   shell();
   const canvas = document.querySelector(".canvas")!;
+  // Validate format before hitting the network
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+    canvas.insertAdjacentHTML("beforeend", `<div class="loading" id="ld"></div>`);
+    const ldEl = document.getElementById("ld")!;
+    ldEl.innerHTML = friendlyPanel(invalidRepoError(repo), { actionLabel: "Back to landing", actionData: "go-landing", actionValue: "1" });
+    ldEl.querySelector("[data-go-landing]")?.addEventListener("click", () => boot());
+    return;
+  }
   canvas.insertAdjacentHTML("beforeend", `<div class="loading" id="ld">Raising ${esc(repo)}…</div>`);
   let list: Commit[];
   if (e) {
