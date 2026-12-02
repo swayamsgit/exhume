@@ -27,8 +27,14 @@ function getArg(flag: string): string | undefined {
 }
 
 function getInput(name: string): string {
-  // GitHub Actions sets inputs as INPUT_<UPPER_NAME>
-  return process.env[`INPUT_${name.toUpperCase().replace(/-/g, "_")}`] ?? "";
+  // GitHub Actions sets inputs as INPUT_<UPPER_NAME> (hyphens preserved),
+  // but accepts underscore-normalized lookups too. Try both.
+  const upper = name.toUpperCase().replace(/ /g, "_");
+  return (
+    process.env[`INPUT_${upper}`] ??
+    process.env[`INPUT_${upper.replace(/-/g, "_")}`] ??
+    ""
+  );
 }
 
 // ---------------------------------------------------------------------------

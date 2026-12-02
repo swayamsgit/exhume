@@ -311,7 +311,8 @@ function getArg(flag) {
   return idx !== -1 ? process.argv[idx + 1] : void 0;
 }
 function getInput(name) {
-  return process.env[`INPUT_${name.toUpperCase().replace(/-/g, "_")}`] ?? "";
+  const upper = name.toUpperCase().replace(/ /g, "_");
+  return process.env[`INPUT_${upper}`] ?? process.env[`INPUT_${upper.replace(/-/g, "_")}`] ?? "";
 }
 async function isShallow(repoPath) {
   try {
