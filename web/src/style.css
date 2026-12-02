@@ -700,3 +700,132 @@ button.mark { background: none; border: 0; padding: 0; color: var(--bone); curso
 button.mark:hover { text-shadow: 0 0 14px rgba(255,120,40,.7); }
 .crypt { flex: 1 1 320px; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .crypt button { white-space: nowrap; flex: none; }
+
+/* ── Task 5: Trend tab ─────────────────────────────────────────────────────── */
+.trend-wrap {
+  position: relative;
+  margin-top: 14px;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: visible;
+}
+.trend-svg {
+  display: block;
+  width: 100%;
+}
+.trend-line { pointer-events: none; }
+.trend-dot {
+  cursor: pointer;
+  r: 7;
+  /* Invisible hit target; visible accent on hover via stroke */
+}
+.trend-dot:hover {
+  fill: var(--brass) !important;
+  stroke: var(--bone) !important;
+  stroke-width: 1.5 !important;
+  r: 7;
+}
+.trend-tip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ink-3);
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  font-size: 11px;
+  color: var(--bone-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 10;
+  min-width: 140px;
+  line-height: 1.5;
+}
+.trend-tip[hidden] { display: none; }
+.trend-tip-date {
+  color: var(--bone);
+  font-size: 12px;
+  letter-spacing: .06em;
+  margin-bottom: 2px;
+  display: block;
+}
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--bone-faint);
+  align-items: center;
+}
+.trend-leg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.trend-leg::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 2px;
+  background: var(--lc, var(--bone-dim));
+  flex-shrink: 0;
+}
+.trend-leg--dash::before {
+  background: none;
+  border-bottom: 2px dashed var(--lc, var(--bone-dim));
+  height: 0;
+  margin-top: 1px;
+}
+.trend-hint {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--bone-faint);
+}
+
+[data-theme="thermal"] .trend-wrap { background: var(--ink-2); border-color: var(--line); }
+[data-theme="thermal"] .trend-tip { background: #150c45; border-color: #2a1a6e; color: #d08ab4; }
+[data-theme="thermal"] .trend-tip-date { color: #fff6c8; }
+[data-theme="thermal"] .trend-leg { color: #7a54a8; }
+[data-theme="thermal"] .trend-hint { color: #7a54a8; }
+
+/* ── Task 6: Share card & GitHub issue export ─────────────────────────────── */
+.export-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.btn-export-card {
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  background: none;
+  border-radius: 2px;
+  color: var(--bone-dim);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: .04em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-export-card:hover { border-color: var(--bone-dim); color: var(--bone); }
+.btn-issue {
+  padding: 10px 16px;
+  border: 1px solid var(--brassline);
+  background: none;
+  border-radius: 2px;
+  color: var(--brass);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: .04em;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  display: inline-block;
+}
+.btn-issue:hover { background: var(--brass); color: var(--btn-text); border-color: var(--brass); border-bottom-width: 1px; }
+
+[data-theme="thermal"] .btn-export-card:hover { border-color: #d08ab4; color: #ffe9b8; }
+[data-theme="thermal"] .btn-issue { color: #fff6c8; border-color: #6b1a8f; }
+[data-theme="thermal"] .btn-issue:hover { background: #fff6c8; color: #1a0840; border-color: #fff6c8; }
