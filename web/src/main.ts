@@ -73,7 +73,7 @@ function ramp(t: number): string {
 
 async function boot() {
   const tq = new URLSearchParams(location.search).get("theme") as Theme | null;
-  document.documentElement.dataset.theme = tq && (THEMES as readonly string[]).includes(tq) ? tq : "crypt";
+  document.documentElement.dataset.theme = tq && (THEMES as readonly string[]).includes(tq) ? tq : "thermal";
   app.innerHTML = `<div class="loading">Opening the crypt…</div>`;
   state.entries = await (await fetch("./data/index.json")).json();
   state.entries.sort((a, b) => a.repo.localeCompare(b.repo));
