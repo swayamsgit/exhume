@@ -61,14 +61,14 @@ describe("classifyError – 403 / 429 rate limit", () => {
     expect(e.resetAt).toBe(reset);
   });
 
-  it("detail references reset time when resetAt present", () => {
+  it("keeps detail generic when resetAt present (panel renders reset separately)", () => {
     // Pick a fixed epoch so the formatted HH:MM is predictable
     const fixedDate = new Date("2024-06-01T14:30:00Z");
     const resetAt = Math.floor(fixedDate.getTime() / 1000);
     const e = classifyError({ status: 403, resetAt });
-    // Detail should contain the time somewhere (HH:MM format varies by locale,
-    // just confirm it is not the generic message)
-    expect(e.detail).toContain("Resets at");
+    // Detail stays generic; the reset time is rendered once by friendlyPanel
+    // from resetAt, not duplicated in the detail text.
+    expect(e.detail).toBe("You have hit the anonymous API limit (60 requests/hour).");
   });
 
   it("detail does not contain reset time when no resetAt", () => {
