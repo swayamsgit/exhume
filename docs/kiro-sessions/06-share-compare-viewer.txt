@@ -1,0 +1,57 @@
+[tool] Creating task list: Implement tasks 4-7 from .kiro/specs/share-and-compare/ i...
+[tool] status: Completed
+[tool] Reading tasks.md:1, design.md:1, requirements.md:1
+[tool] status: Completed
+[tool] Reading main.ts:1, style.css:1
+[tool] status: Completed
+Now let me read the core exports to understand `badgeSvg` and `compareRepos`:
+[tool] Reading index.ts:1, share.ts:1
+[tool] status: Completed
+[tool] Completing #1, #2, #3
+[tool] status: Completed
+Now I have a complete picture. Let me plan the changes:
+
+**Task 4** — Copy Link button in the strip; URL already syncs on selection/tab/theme, just need to sync `tab=` on tab changes too and add the button.  
+**Task 5** — Badge download + copy markdown buttons in the Curse tab.  
+**Task 6** — Compare tab (4th tab): repo picker from crypt + live summon, calls `compareRepos`, shows stats table and top-3 cursed files for each side.  
+**Task 7** — Token field in the header (disclosure toggle), stored in `sessionStorage`, passed to `fetchGithubHistory`; CSS for compare panel + token field in Thermal theme.
+
+Let me implement everything now:
+[tool] Creating main.ts
+[tool] status: Completed
+Now add the CSS for the new elements:
+[tool] Editing style.css
+[tool] status: Completed
+Now tick tasks 4-7 in tasks.md:
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #4, #5, #6, #7, #8
+[tool] status: Completed
+[tool] Running: cd /home/sandbox/exhume && npm test 2>&1
+[tool] status: Completed
+All 79 tests pass. Now build the web:
+[tool] Running: cd /home/sandbox/exhume/web && npx vite build 2>&1
+[tool] status: Completed
+Clean build. Let me mark the final task done:
+[tool] Completing #9
+[tool] status: Completed
+All done. Here's what was implemented across the four tasks:
+
+**Task 4 — URL sync and Copy link**
+- `syncUrl()` now writes `repo`, `file`/`dir`, `tab`, and `at` into the address bar on every selection, tab switch, and timeline scrub — replacing the scattered `history.replaceState` calls.
+- A "Copy link" button in the strip copies the current URL to the clipboard (with a `document.execCommand` fallback for environments without the Clipboard API).
+
+**Task 5 — Badge download and copy Markdown**
+- The Curse tab now has "Download SVG badge" and "Copy Markdown" buttons below the export button.
+- Both call `badgeSvg` / `badgeMarkdown` from core with a `BadgeReport` derived from the current view's haunted-share.
+
+**Task 6 — Compare tab**
+- A fourth "Compare" tab appears in the board.
+- It has a `<select>` pre-populated from the crypt and a free-text `owner/repo` form for live repos.
+- Selecting either calls `loadCompareRepo`, which loads the second repo exactly like `load` does (packed snapshot or live GitHub).
+- Results render as a metrics table (commits, files, haunted share, avg decay, departed authors, bus-factor-one share) with two-colour progress bars (amber = repo A, crimson = repo B), plus each repo's top 3 cursed files, and the `verdict` sentence from `compareRepos`.
+
+**Task 7 — Optional GitHub token field**
+- A "Token" button in the top bar toggles a row with a password input, Save, and Clear.
+- The token is stored only in `sessionStorage`, never in `localStorage` or sent anywhere except `api.github.com`'s `Authorization` header.
+- When a token is present, `liveHistory` raises `perPage` from 25 to 100.

@@ -1,0 +1,122 @@
+Let me start by reading all the relevant spec files before writing a single line of code.
+[tool] Reading listing product-core, requirements.md:1, design.md:1, tasks.md:1
+[tool] status: Completed
+Good. Now let me understand the existing codebase deeply before implementing anything.
+[tool] Reading listing src, listing test
+[tool] status: Completed
+[tool] Reading types.ts:1, analysis.ts:1, grave.ts:1, share.ts:1, bundle.ts:1, index.ts:1
+[tool] status: Completed
+[tool] Reading index.ts:1, cli.ts:1, repo.ts:1
+[tool] status: Completed
+Now let me read the design language file and check the mcp.json:
+[tool] Reading design-language.md:1, mcp.json:1, package.json:1
+[tool] status: Completed
+Now I have a thorough understanding of the entire codebase. Let me create my task list and then implement everything.
+[tool] Creating task list: Implement product-core tasks 1-6: lastWordsWall, ifLeaves...
+[tool] status: Completed
+Now let me implement the core module:
+[tool] Creating product.ts
+[tool] status: Completed
+[tool] Completing #1, #2, #3, #4
+[tool] status: Completed
+Now export from index.ts:
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Completing #5
+[tool] status: Completed
+Now let me read an existing test file to match the testing style, then write the tests:
+[tool] Reading grave.test.ts:1
+[tool] status: Completed
+Now I'll write comprehensive tests:
+[tool] Creating product.test.ts
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+Now add the MCP tools. I'll update the MCP server:
+[tool] Editing index.ts
+[tool] status: Completed
+Now update haunted_report to accept format option and add all new tools before the final `server.connect` line:
+[tool] Editing index.ts
+[tool] status: Completed
+Now add the new tools before the `await server.connect` line:
+[tool] Editing index.ts
+[tool] status: Completed
+Now update mcp.json to add the new tools to autoApprove (write_spec is excluded as required):
+[tool] Creating mcp.json
+[tool] status: Completed
+[tool] Completing #7
+[tool] status: Completed
+Now update the CLI and README:
+[tool] Creating cli.ts
+[tool] status: Completed
+Now update the README tool table:
+[tool] Editing README.md
+[tool] status: Completed
+Also update the Run it section to mention `--html`:
+[tool] Editing README.md
+[tool] status: Completed
+[tool] Completing #8
+[tool] status: Completed
+Now tick the tasks in tasks.md:
+[tool] status: Failed
+
+[tool] Reading tasks.md:1
+[tool] status: Completed
+[tool] Creating tasks.md
+[tool] status: Completed
+[tool] Completing #9
+[tool] status: Completed
+Now run the tests and type checker:
+[tool] Running: cd /home/sandbox/exhume && npm test 2>&1
+[tool] status: Completed
+One test is failing. The test fixture has bob as a ghost (last commit 2018-05-01, well over 365 days silent), so with 3 commits vs ann's 1 commit on shared.ts, the bus factor before is actually 1 (bob already dominates). Let me debug:
+[tool] Running: cd /home/sandbox/exhume && node -e " import('./src/core/index.js').then(({ busFactor }) => { // bob: 2 commits, ann: 1 commit → total=3, bob covers 2/3 > 50% alone → bf=1 console.log('...
+[tool] status: Completed
+I understand the issue without running it. `busFactor({bob: 2, ann: 1})`: total=3, need covered*2 >= 3. bob=2 → 2*2=4 >= 3 → bf=1. So "before" is already 1. The test fixture is wrong. I need a case where the initial bus factor is 2. I need equal contributions (e.g., bob=2, ann=2) so that 2 people are needed to cover half:
+[tool] Editing product.test.ts
+[tool] status: Completed
+[tool] Running: cd /home/sandbox/exhume && npm test 2>&1
+[tool] status: Completed
+139 tests, all passing. Now run the type checker:
+[tool] Running: cd /home/sandbox/exhume && npx tsc --noEmit 2>&1
+[tool] status: Completed
+Both pass cleanly.
+[tool] Completing #10
+[tool] status: Completed
+[tool] Goal complete
+[tool] status: Completed
+Here's a summary of everything implemented:
+
+---
+
+## What was built
+
+### `src/core/product.ts` (new, 619 lines)
+
+Six pure functions, no I/O:
+
+| Function | What it does |
+|---|---|
+| `lastWordsWall` | Departed authors' final messages, ordered most-recently-departed first |
+| `ifLeaves` | Orphaned files and bus-factor-1 drops if an author were removed |
+| `hauntingSeries` | *N* evenly-spaced as-of snapshots: haunted share, departed count, bf-1 share |
+| `seance` | Keyword router → 7 intents with file/author extraction; unknown returns a helpful question list |
+| `hauntedHtml` | Self-contained HTML using the Thermal palette; all repo-derived text HTML-escaped |
+| `resurrectIssueUrl` | GitHub new-issue URL from a resurrect bundle, binary-searched to ≤6,000 chars with truncation notice |
+
+### `test/product.test.ts` (new, 60 tests)
+Covers every function's happy path, edge cases (empty commits, deleted files, unknown authors), and property-based tests for invariants (share values in [0,1], URL length cap, `totalAffected = orphaned + dropsToOne`).
+
+### `src/mcp/index.ts`
+Added `last_words_wall`, `if_leaves`, `haunting_series`, `seance`, `write_spec` (with path-traversal guard and refuse-to-overwrite logic). Updated `haunted_report` to accept `format: "markdown" | "html"`.
+
+### `.kiro/settings/mcp.json`
+4 new tools added to `autoApprove`; `write_spec` left out as required.
+
+### `src/cli.ts`
+`--html` flag writes `HAUNTED.html` instead of `HAUNTED.md`.
+
+### `README.md` and `tasks.md`
+Tool table extended with 5 new rows; tasks 1–6 ticked.
+
+**Result: 139/139 tests pass, 0 TypeScript errors.**
