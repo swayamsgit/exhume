@@ -1,7 +1,7 @@
 # Tasks: viewer product polish
 
-- [ ] 1. states.ts: ViewerError classification and friendly panels (with unit tests for classification)
-- [ ] 2. Landing screen and cards, mark returns home
+- [x] 1. states.ts: ViewerError classification and friendly panels (with unit tests for classification)
+- [x] 2. Landing screen and cards, mark returns home
 - [ ] 3. Seance tab
 - [ ] 4. Departed tab: Last words toggle; obituary "If they leave"
 - [ ] 5. Trend tab chart with hover and click-to-scrub
