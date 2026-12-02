@@ -34,13 +34,16 @@ const state = {
   ghost: "" as string,
 };
 
-const THEMES = ["lantern", "ledger", "phosphor", "crypt"] as const;
+const THEMES = ["thermal", "xray", "specimen", "crypt"] as const;
 type Theme = (typeof THEMES)[number];
 const RAMPS: Record<string, string[]> = {
   crypt: ["#d8cfb8", "#a89c7a", "#7a6249", "#4a362e", "#261d19"],
   lantern: ["#f0d79c", "#c19a55", "#7c5a34", "#3a3326", "#121c15"],
   ledger: ["#efe6cd", "#b9a883", "#7b6a4c", "#3b3024", "#15100c"],
   phosphor: ["#b6ffd9", "#4fe39c", "#1f9467", "#0c4a36", "#04150f"],
+  thermal: ["#fff6c8", "#ffb12e", "#e2335b", "#6b1a8f", "#140b4a"],
+  xray: ["#f1faff", "#9fd2f0", "#4f86ad", "#1f4260", "#0b1826"],
+  specimen: ["#f8e6b4", "#dca445", "#9a5420", "#552a12", "#22110a"],
 };
 function theme(): Theme { return (document.documentElement.dataset.theme as Theme) || "crypt"; }
 function setTheme(t: Theme) {
