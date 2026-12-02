@@ -2,6 +2,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { mkdir, writeFile, access } from "node:fs/promises";
+import { join, resolve, relative } from "node:path";
 import {
   buildFileIndex,
   buildReport,
@@ -13,6 +15,14 @@ import {
 } from "../core/index.js";
 import { curseList, obituary, whoToAsk, hauntedReport } from "../core/grave.js";
 import { compareRepos } from "../core/share.js";
+import {
+  lastWordsWall,
+  ifLeaves,
+  hauntingSeries,
+  seance,
+  hauntedHtml,
+  resurrectIssueUrl,
+} from "../core/product.js";
 import { loadCommits } from "./repo.js";
 
 const server = new McpServer({ name: "exhume", version: "0.1.0" });
@@ -204,10 +214,17 @@ server.tool(
 server.tool(
   "haunted_report",
   "Produce a HAUNTED.md report with a summary, curse list, and obituaries of the top departed authors.",
-  { repo: repoArg },
-  async ({ repo }) => {
+  {
+    repo: repoArg,
+    format: z.enum(["markdown", "html"]).default("markdown").describe('Output format: "markdown" (default) or "html" for a self-contained HTML file.'),
+  },
+  async ({ repo, format }) => {
     try {
       const { commits } = await loadCommits(repo);
+      if (format === "html") {
+        const repoName = repo ?? process.env.EXHUME_REPO ?? process.cwd();
+        return text(hauntedHtml(commits, repoName));
+      }
       return text(hauntedReport(commits));
     } catch (e) { return fail(e); }
   },
@@ -250,6 +267,147 @@ server.tool(
         topCursed(result.b.topCursed),
       ];
       return text(lines.join("\n"));
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "last_words_wall",
+  "Final commit messages from every departed contributor, ordered most recent departure first.",
+  {
+    repo: repoArg,
+    limit: z.number().int().min(1).max(50).default(20).describe("Maximum number of entries to return."),
+  },
+  async ({ repo, limit }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const wall = lastWordsWall(commits, limit);
+      if (!wall.length) return text("No departed contributors found.");
+      const lines = wall.map((e) =>
+        `- ${e.author} (silent ${e.daysSilent} days, last commit ${day(e.lastCommit)}): "${e.message}"${e.file ? ` [${e.file}]` : ""}`,
+      );
+      return text(`Last words from ${wall.length} departed author(s):\n${lines.join("\n")}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "if_leaves",
+  "Files whose only living owner would be this author (orphaned), files that drop to bus factor 1, and a count summary.",
+  {
+    repo: repoArg,
+    author: z.string().describe("Author name exactly as git shows it."),
+  },
+  async ({ repo, author }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const result = ifLeaves(commits, author);
+      const parts = [
+        `If ${result.author} leaves:`,
+        `  ${result.summary.orphanedCount} file(s) would be orphaned (no other owner):`,
+        result.orphaned.slice(0, 20).map((p) => `    - ${p}`).join("\n") || "    (none)",
+        `  ${result.summary.dropsToOneCount} file(s) would drop to bus factor 1:`,
+        result.dropsToOne.slice(0, 20).map((p) => `    - ${p}`).join("\n") || "    (none)",
+        `  Total affected: ${result.summary.totalAffected}`,
+      ];
+      return text(parts.join("\n"));
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "haunting_series",
+  "Evenly spaced snapshots across the repo's life showing haunted share, departed author count, and bus-factor-one share at each point.",
+  {
+    repo: repoArg,
+    points: z.number().int().min(2).max(50).default(12).describe("Number of evenly spaced sample points."),
+  },
+  async ({ repo, points }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const series = hauntingSeries(commits, points);
+      if (!series.length) return text("No commits found.");
+      const lines = series.map((p) =>
+        `${day(p.date)}: haunted ${(p.hauntedShare * 100).toFixed(1)}%, bf-1 ${(p.busFactorOneShare * 100).toFixed(1)}%, departed ${p.departedCount}`,
+      );
+      return text(lines.join("\n"));
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "seance",
+  "Ask a plain-English question about the repo. A deterministic router (no LLM) recognises: why a file exists, who owns a file, what is cursed, who left, what happens if an author leaves, last words, bus factor.",
+  {
+    repo: repoArg,
+    question: z.string().describe("Plain-English question about the repo's history."),
+  },
+  async ({ repo, question }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const result = seance(commits, question);
+      const citationLine = result.citations.length
+        ? `\nCitations: ${result.citations.slice(0, 10).join(", ")}`
+        : "";
+      return text(`[${result.intent}]\n${result.answer}${citationLine}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "write_spec",
+  "Write a resurrect bundle into .kiro/specs/<slug>/{requirements,design,tasks}.md under the local repo. Refuses to overwrite existing files. Returns the written paths.",
+  {
+    repo: z.string().describe("Path to the local git repo (required; must be a local path)."),
+    module: z.string().describe("Folder or file prefix to revive (same as resurrect_bundle)."),
+  },
+  async ({ repo, module }) => {
+    try {
+      const { root, commits } = await loadCommits(repo);
+
+      // Reject path traversal
+      const safeModule = resolve("/", module).slice(1); // strip leading /
+      if (safeModule.includes("..")) return fail("module path must not contain '..'");
+
+      const bundle = resurrectBundle(commits, module);
+      if (!bundle) return fail(`No history under ${module}.`);
+
+      // Build slug: replace non-alphanum with dashes, lowercase
+      const slug = module.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+      const specsDir = join(root, ".kiro", "specs", slug);
+
+      // Safety: reject if the specs dir would escape the repo root
+      const relDir = relative(root, specsDir);
+      if (relDir.startsWith("..")) return fail("Computed spec path escapes the repo root.");
+
+      await mkdir(specsDir, { recursive: true });
+
+      const files: Array<{ path: string; content: string }> = [
+        { path: join(specsDir, "requirements.md"), content: bundle.requirements },
+        { path: join(specsDir, "design.md"), content: bundle.design },
+        { path: join(specsDir, "tasks.md"), content: bundle.tasks },
+      ];
+
+      const written: string[] = [];
+      const skipped: string[] = [];
+
+      for (const { path: filePath, content } of files) {
+        try {
+          await access(filePath);
+          skipped.push(filePath);
+        } catch {
+          // File does not exist — safe to write
+          await writeFile(filePath, content, "utf8");
+          written.push(filePath);
+        }
+      }
+
+      const lines = [
+        written.length ? `Written:\n${written.map((p) => `  ${p}`).join("\n")}` : "",
+        skipped.length ? `Skipped (already exist):\n${skipped.map((p) => `  ${p}`).join("\n")}` : "",
+      ].filter(Boolean);
+
+      return text(lines.join("\n") || "Nothing to write.");
     } catch (e) { return fail(e); }
   },
 );

@@ -54,5 +54,45 @@
   "files": 5119,
   "first": "2010-09-10T18:23:13-04:00",
   "last": "2021-10-07T19:23:39+02:00"
+ },
+ {
+  "repo": "left-pad/left-pad",
+  "file": "left-pad__left-pad.json",
+  "commits": 56,
+  "files": 14,
+  "first": "2014-03-14T02:09:47-07:00",
+  "last": "2019-03-13T12:32:06-07:00"
+ },
+ {
+  "repo": "jrburke/requirejs",
+  "file": "jrburke__requirejs.json",
+  "commits": 1252,
+  "files": 1164,
+  "first": "2009-09-27T22:32:33-07:00",
+  "last": "2025-11-30T14:18:13-08:00"
+ },
+ {
+  "repo": "twitter/typeahead.js",
+  "file": "twitter__typeahead.js.json",
+  "commits": 487,
+  "files": 173,
+  "first": "2013-02-19T11:45:28-08:00",
+  "last": "2015-04-27T01:41:07+00:00"
+ },
+ {
+  "repo": "browserify/browserify",
+  "file": "browserify__browserify.json",
+  "commits": 2081,
+  "files": 804,
+  "first": "2010-09-22T08:10:09-08:00",
+  "last": "2026-09-22T18:35:54+02:00"
+ },
+ {
+  "repo": "Modernizr/Modernizr",
+  "file": "Modernizr__Modernizr.json",
+  "commits": 1970,
+  "files": 6715,
+  "first": "2009-09-24T19:28:05-04:00",
+  "last": "2026-09-03T17:05:36+02:00"
  }
 ]
