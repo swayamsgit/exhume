@@ -34,6 +34,22 @@ const state = {
   ghost: "" as string,
 };
 
+const THEMES = ["lantern", "ledger", "phosphor", "crypt"] as const;
+type Theme = (typeof THEMES)[number];
+const RAMPS: Record<string, string[]> = {
+  crypt: ["#d8cfb8", "#a89c7a", "#7a6249", "#4a362e", "#261d19"],
+  lantern: ["#f0d79c", "#c19a55", "#7c5a34", "#3a3326", "#121c15"],
+  ledger: ["#efe6cd", "#b9a883", "#7b6a4c", "#3b3024", "#15100c"],
+  phosphor: ["#b6ffd9", "#4fe39c", "#1f9467", "#0c4a36", "#04150f"],
+};
+function theme(): Theme { return (document.documentElement.dataset.theme as Theme) || "crypt"; }
+function setTheme(t: Theme) {
+  document.documentElement.dataset.theme = t;
+  const u = new URL(location.href); u.searchParams.set("theme", t); history.replaceState(null, "", u);
+  document.querySelectorAll<HTMLButtonElement>(".themes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.t === t)));
+  if (state.report) { renderMap(); }
+}
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const day = (iso: string) => iso.slice(0, 10);
 const year = (iso: string) => iso.slice(0, 4);
@@ -42,8 +58,8 @@ const pretty = (days: number) => (days >= 730 ? `${Math.floor(days / 365)} years
 const ghostSet = () => new Set(state.report!.ghosts.map((g) => g.name));
 
 /* decay ramp: bone, dust, rust, soot */
-const STOPS = ["#d8cfb8", "#a89c7a", "#7a6249", "#4a362e", "#261d19"];
 function ramp(t: number): string {
+  const STOPS = RAMPS[theme()] ?? RAMPS.crypt;
   const x = Math.min(0.9999, Math.max(0, t)) * (STOPS.length - 1);
   const i = Math.floor(x), f = x - i;
   const a = STOPS[i], b = STOPS[i + 1];
@@ -53,6 +69,8 @@ function ramp(t: number): string {
 }
 
 async function boot() {
+  const tq = new URLSearchParams(location.search).get("theme") as Theme | null;
+  document.documentElement.dataset.theme = tq && (THEMES as readonly string[]).includes(tq) ? tq : "crypt";
   app.innerHTML = `<div class="loading">Opening the crypt…</div>`;
   state.entries = await (await fetch("./data/index.json")).json();
   state.entries.sort((a, b) => a.repo.localeCompare(b.repo));
@@ -101,7 +119,7 @@ function shell() {
   <div class="stage">
     <div class="map">
       <div class="strip" id="strip"></div>
-      <div class="canvas" id="canvas"><svg id="svg"></svg><div class="tip" id="tip"></div></div>
+      <div class="canvas" id="canvas"><svg id="svg"></svg><div class="fx lantern" id="lantern"></div><div class="tip" id="tip"></div></div>
       <div class="legend"><span>alive and tended</span><span class="ramp"></span><span>orphaned, long untouched</span><span style="margin-left:18px"><i class="sw"></i>deleted</span><span style="margin-left:auto">size is how many times a file was rewritten</span></div>
     </div>
     <aside class="board">
@@ -114,6 +132,11 @@ function shell() {
     b.addEventListener("click", () => { state.tab = b.dataset.tab as typeof state.tab; renderBoard(); }),
   );
   wireSearch();
+  document.querySelectorAll("body > .fx, body > .themes").forEach((n) => n.remove());
+  document.body.insertAdjacentHTML("beforeend", `<div class="fx paper"></div><div class="fx crt"></div><div class="themes">${THEMES.map((t) => `<button data-t="${t}" aria-pressed="${t === theme()}">${t}</button>`).join("")}</div>`);
+  document.querySelectorAll<HTMLButtonElement>(".themes button").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.t as Theme)));
+  const cv = document.getElementById("canvas")!;
+  cv.addEventListener("mousemove", (e) => { const r = cv.getBoundingClientRect(); const l = document.getElementById("lantern")!; l.style.setProperty("--mx", e.clientX - r.left + "px"); l.style.setProperty("--my", e.clientY - r.top + "px"); });
   window.addEventListener("resize", debounce(() => state.report && renderMap(), 150));
 }
 
@@ -184,7 +207,7 @@ function renderMap() {
     const cls = ["cell", !row.alive ? "dead" : "", row.alive && topHaunted.has(row.path) ? "haunted" : "", sel?.kind === "file" && sel.path === row.path ? "sel" : ""].join(" ");
     const fill = row.alive ? ` fill="${ramp(0.12 + pct(row.decay) * 0.8)}"` : "";
     out += `<rect class="${cls}" data-path="${esc(row.path)}" x="${l.x0}" y="${l.y0}" width="${w}" height="${h}"${fill}/>`;
-    if (w > 64 && h > 16 && row.alive) out += `<text class="cell-label" x="${l.x0 + 4}" y="${l.y0 + 11}" style="fill:${pct(row.decay) > 0.5 ? "#e6dfcd" : "#0d0c0a"}">${esc(clip(l.data.name, Math.floor((w - 8) / 6.2)))}</text>`;
+    if (w > 64 && h > 16 && row.alive) out += `<text class="cell-label" x="${l.x0 + 4}" y="${l.y0 + 11}" style="fill:${pct(row.decay) > 0.5 ? "var(--label-light)" : "var(--label-dark)"}">${esc(clip(l.data.name, Math.floor((w - 8) / 6.2)))}</text>`;
   }
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.innerHTML = out;
