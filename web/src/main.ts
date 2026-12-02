@@ -5,7 +5,6 @@ import {
   buildReport,
   fetchGithubHistory,
   chronological,
-  lastWords,
   resurrectBundle,
   unpack,
   whyExists,
@@ -18,7 +17,6 @@ import {
   badgeMarkdown,
   compareRepos,
   ifLeaves,
-  resurrectIssueUrl,
   hauntingSeries,
   type Commit,
   type Packed,
@@ -983,23 +981,18 @@ function obituaryHtml(author: string): string {
       ${obit.favoriteFiles.map((p) => `<div class="spirit btn" data-pick="${esc(p)}"><span class="n">${esc(p)}</span></div>`).join("")}
     </section>
     ${soleNote}
-    ${whoNote}`;
+    ${whoNote}
+    ${ifLeavesHtml(ifLeaves(state.viewCommits, author))}`;
 }
 
 function departedHtml() {
   if (state.obituaryAuthor) return obituaryHtml(state.obituaryAuthor);
 
   const r = state.viewReport!;
-  const gh = state.ghost ? lastWords(state.viewCommits, state.ghost) : undefined;
-  const list = r.ghosts.slice(0, 40).map((g) => `<div class="spirit btn gone" data-obit="${esc(g.name)}"><span class="n">${esc(g.name)}</span><span class="s">${g.commits} commits · ${year(g.lastCommit)}</span></div>`).join("");
-  const card = gh ? `<section style="margin-top:0;padding-bottom:18px;border-bottom:1px solid var(--line)">
-      <p class="eyebrow">Last words</p>
-      <p class="verdict">${esc(gh.author)}<br/><em>${gh.commits} commits, ${year(gh.first.date)} to ${year(gh.last.date)}</em></p>
-      ${gh.lastSubjects.map((s) => `<p class="quote">"${esc(clip(s, 120))}"</p>`).join("")}
-      <h3 style="margin-top:16px">Favourite haunts</h3>
-      ${gh.favoriteFiles.map((p) => `<div class="spirit btn" data-pick="${esc(p)}"><span class="n">${esc(p)}</span></div>`).join("")}
-    </section>` : "";
-  return `${card}<section style="margin-top:${gh ? 20 : 0}px"><h3>${r.ghosts.length} authors who never came back</h3>${list || '<p class="meta">Everyone is still around.</p>'}</section>`;
+  if (state.departedView === "lastwords") {
+    return lastWordsTabHtml(state.viewCommits, "lastwords");
+  }
+  return obituariesListHtml(state.viewCommits, "obituaries", r.ghosts);
 }
 
 function wirePane(pane: HTMLElement) {
@@ -1007,6 +1000,7 @@ function wirePane(pane: HTMLElement) {
   pane.querySelectorAll<HTMLElement>("[data-ghost]").forEach((el) => el.addEventListener("click", () => { state.ghost = el.dataset.ghost!; state.tab = "departed"; state.obituaryAuthor = ""; renderBoard(); }));
   pane.querySelectorAll<HTMLElement>("[data-obit]").forEach((el) => el.addEventListener("click", () => { state.obituaryAuthor = el.dataset.obit!; state.tab = "departed"; renderBoard(); }));
   pane.querySelectorAll<HTMLElement>("[data-obit-back]").forEach((el) => el.addEventListener("click", () => { state.obituaryAuthor = ""; renderBoard(); }));
+  pane.querySelectorAll<HTMLElement>("[data-dep-view]").forEach((el) => el.addEventListener("click", () => { state.departedView = el.dataset.depView as typeof state.departedView; state.obituaryAuthor = ""; renderBoard(); }));
   pane.querySelectorAll<HTMLElement>("[data-resurrect]").forEach((el) => el.addEventListener("click", () => resurrect(el.dataset.resurrect!)));
   pane.querySelectorAll<HTMLElement>("[data-copy]").forEach((el) => el.addEventListener("click", async () => {
     await navigator.clipboard?.writeText(el.dataset.copy!);
@@ -1041,6 +1035,15 @@ function wirePane(pane: HTMLElement) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
     a.download = "HAUNTED.md";
+    a.click();
+  });
+
+  // Export HAUNTED.html
+  pane.querySelector("#export-haunted-html")?.addEventListener("click", () => {
+    const html = hauntedHtml(state.viewCommits);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    a.download = "HAUNTED.html";
     a.click();
   });
 

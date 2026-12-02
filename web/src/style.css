@@ -465,3 +465,238 @@ a:hover { border-bottom-color: var(--brass); }
 .landing-input { flex: 1; min-width: 0; padding: 10px 12px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 2px; color: var(--bone); font: inherit; }
 .landing-input:focus { outline: none; border-color: #ffb12e; }
 .landing-hint { margin: 12px 0 0; color: var(--bone-faint); font-size: 12px; }
+
+/* ── Seance tab ────────────────────────────────────────────────────────────── */
+.seance-input-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.seance-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  color: var(--bone);
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  border-radius: 2px;
+}
+.seance-input:focus { border-color: var(--brass); }
+.seance-input::placeholder { color: var(--bone-faint); }
+
+.seance-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+.seance-example {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--bone-dim);
+  padding: 7px 12px;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: .02em;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: border-color .12s, color .12s;
+}
+.seance-example:hover {
+  border-color: var(--brass);
+  color: var(--bone);
+}
+
+.seance-answer {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.seance-intent-label {
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  margin-bottom: 8px;
+}
+.seance-text {
+  margin: 0;
+  padding: 14px;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  color: var(--bone-dim);
+  font: 12px/1.65 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+  border-radius: 2px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.seance-text::-webkit-scrollbar { width: 6px; }
+.seance-text::-webkit-scrollbar-thumb { background: var(--line); }
+
+.seance-supported {
+  margin: 12px 0 0;
+  padding: 0 0 0 16px;
+  color: var(--bone-faint);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.seance-citations {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 11px;
+}
+.seance-sha {
+  font-family: var(--mono);
+  color: var(--bone-faint);
+  letter-spacing: .06em;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+.seance-file-link {
+  background: none;
+  border: 0;
+  color: var(--brass);
+  font: inherit;
+  font-size: 11px;
+  font-family: var(--mono);
+  padding: 0;
+  cursor: pointer;
+  border-bottom: 1px solid var(--brassline);
+  word-break: break-all;
+}
+.seance-file-link:hover { border-bottom-color: var(--brass); }
+.seance-author {
+  color: var(--bone-dim);
+  font-size: 11px;
+}
+
+.seance-provenance {
+  margin-top: 24px;
+  font-size: 11px;
+  color: var(--bone-faint);
+  letter-spacing: .04em;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+[data-theme="thermal"] .seance-input:focus { border-color: #fff6c8; }
+[data-theme="thermal"] .seance-example:hover { border-color: #ffb12e; color: #ffe9b8; }
+[data-theme="thermal"] .seance-text { background: var(--ink-2); color: #d08ab4; }
+[data-theme="thermal"] .seance-sha { color: #7a54a8; border-color: var(--line); background: var(--ink); }
+[data-theme="thermal"] .seance-file-link { color: #ffb12e; border-bottom-color: #6b1a8f; }
+[data-theme="thermal"] .seance-file-link:hover { border-bottom-color: #ffb12e; }
+[data-theme="thermal"] .seance-intent-label { color: #7a54a8; letter-spacing: .18em; }
+
+/* ── Departed tab: Obituaries | Last words toggle ──────────────────────────── */
+.departed-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 14px 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+  width: fit-content;
+}
+.dep-toggle-btn {
+  background: none;
+  border: 0;
+  padding: 7px 16px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.dep-toggle-btn:hover { color: var(--bone); background: var(--ink-3); }
+.dep-toggle-btn.active {
+  background: var(--bone);
+  color: var(--btn-text);
+}
+.dep-toggle-sep {
+  color: var(--line);
+  font-size: 14px;
+  pointer-events: none;
+  user-select: none;
+  padding: 0 1px;
+  line-height: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  background: var(--line);
+  width: 1px;
+  overflow: hidden;
+  font-size: 0;
+}
+
+/* Last words wall rows */
+.lw-list { margin-top: 4px; }
+.lw-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lw-author {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  margin-bottom: 6px;
+}
+.lw-author .n { color: var(--bone); font-size: 13px; }
+.lw-author .s { color: var(--rust); font-size: 11px; white-space: nowrap; letter-spacing: .04em; }
+.lw-author:hover .n { color: var(--brass); }
+.lw-msg {
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--bone);
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 4px 0;
+  font-variation-settings: "opsz" 24;
+}
+.lw-file-line { font-size: 11px; color: var(--bone-faint); margin: 4px 0 0; }
+.lw-file { color: var(--bone-dim); }
+
+/* If-leaves section */
+.ifl-section h3 { margin-bottom: 12px; }
+.ifl-group { margin-bottom: 16px; }
+.ifl-label {
+  font-size: 11px;
+  color: var(--bone-faint);
+  letter-spacing: .06em;
+  margin: 0 0 6px;
+}
+
+[data-theme="thermal"] .dep-toggle-btn.active { background: #fff6c8; color: #1a0840; }
+[data-theme="thermal"] .dep-toggle-btn:hover { background: var(--ink-3); color: #ffe9b8; }
+[data-theme="thermal"] .lw-author .s { color: #ff3d6e; }
+[data-theme="thermal"] .lw-author:hover .n { color: #ffb12e; }
+[data-theme="thermal"] .lw-msg { color: #ffd9a0; font-style: normal; }
+[data-theme="thermal"] .ifl-label { color: #7a54a8; }
+
+/* Bar: mark as home button, crypt row scrolls instead of wrapping */
+button.mark { background: none; border: 0; padding: 0; color: var(--bone); cursor: pointer; text-align: left; }
+button.mark:hover { text-shadow: 0 0 14px rgba(255,120,40,.7); }
+.crypt { flex: 1 1 320px; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.crypt button { white-space: nowrap; flex: none; }
