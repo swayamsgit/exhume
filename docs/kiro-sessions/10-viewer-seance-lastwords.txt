@@ -1,0 +1,106 @@
+[tool] Creating task list: Implement viewer-product tasks 3 and 4: Seance tab and De...
+[tool] status: Completed
+[tool] Reading tasks.md:1, requirements.md:1, design.md:1
+[tool] status: Completed
+[tool] Reading listing src, style.css:1-100
+[tool] status: Completed
+[tool] Reading style.css:101, seance.ts:1
+[tool] status: Completed
+Good — `seance.ts` already exists. Now let me read `main.ts` to understand current wiring, and check the departed tab code:
+[tool] Reading main.ts:1-120, main.ts:121-240
+[tool] status: Completed
+[tool] Reading main.ts:241-390, main.ts:391-540
+[tool] status: Completed
+[tool] Reading main.ts:541-690, main.ts:691-840
+[tool] status: Completed
+[tool] Reading main.ts:841-900, card.ts:1
+[tool] status: Completed
+Now let me read the `departedHtml` function and the `wirePane` function to understand how things are connected:
+[tool] Reading main.ts:981-1100, main.ts:1101-1220
+[tool] status: Completed
+Now I have a full picture of the codebase. Let me check what `obituaryHtml` currently looks like:
+[tool] Reading main.ts:921-980
+[tool] status: Completed
+Now I have everything I need. Let me understand the gaps:
+
+1. **Seance tab**: `seance.ts` already exists and is wired into `main.ts`. What's missing is CSS — the classes `.seance-input-row`, `.seance-input`, `.seance-examples`, `.seance-example`, `.seance-answer`, `.seance-intent-label`, `.seance-text`, `.seance-citations`, `.seance-sha`, `.seance-file-link`, `.seance-author`, `.seance-supported`, `.seance-provenance` have no CSS.
+
+2. **Departed tab**: `card.ts` exists with `lastWordsTabHtml`, `ifLeavesHtml`, etc., but `departedHtml()` in `main.ts` doesn't use them. It needs to be updated to use the toggle + `lastWordsWall`, and `obituaryHtml()` needs to call `ifLeavesHtml`. CSS is also needed for `.departed-toggle`, `.dep-toggle-btn`, `.lw-row`, `.lw-author`, `.lw-msg`, `.lw-file`, `.ifl-section`, `.ifl-group`, `.ifl-label`.
+
+3. `wirePane` needs to wire `[data-dep-view]` buttons.
+[tool] Completing #1
+[tool] status: Completed
+Now I'll add all the CSS for the seance tab, then the departed tab CSS, then update `main.ts` to wire them up properly.
+[tool] Editing style.css
+[tool] status: Completed
+Now update `departedHtml()` in `main.ts` to use the card.ts helpers:
+[tool] Editing main.ts
+[tool] status: Completed
+Now update `obituaryHtml` to include the `ifLeaves` section:
+[tool] Editing main.ts
+[tool] status: Completed
+Now wire `[data-dep-view]` buttons in `wirePane`:
+[tool] Editing main.ts
+[tool] status: Completed
+Now check the `export-haunted-html` button wire in `wirePane` — make sure it's there (since I saw it in the curseHtml but need to verify it's wired):
+[tool] Searching for 'export-haunted-html' in main.ts
+[tool] status: Completed
+[tool] Searching for 'export-haunted-html|hauntedHtml' in main.ts
+[tool] status: Completed
+The `export-haunted-html` button in curseHtml is rendered but its listener is missing from `wirePane`. Let me add it while I'm here:
+[tool] Reading main.ts:1106-1120
+[tool] status: Completed
+[tool] Searching for 'export-haunted' in main.ts
+[tool] status: Completed
+[tool] Reading main.ts:1036-1045
+[tool] status: Completed
+[tool] Editing main.ts
+[tool] status: Completed
+Now check the `lastWords` import — `departedHtml` no longer uses it directly but it may still be imported. Let's verify no unused-import TS errors:
+[tool] Searching for 'lastWords' in main.ts
+[tool] status: Completed
+`lastWords` is still imported from core (line 8) but no longer called in main.ts directly. Let's check if it's used anywhere else:
+[tool] Searching for 'lastWords\b' in main.ts
+[tool] status: Completed
+`lastWords` is imported from core but no longer called. I need to remove it from the import to avoid a TypeScript unused-variable warning (strict mode). Also check `state.ghost` — it was used in the old `departedHtml` but now only used in… let me check:
+[tool] Searching for 'state\.ghost|data-ghost' in main.ts
+[tool] status: Completed
+`state.ghost` is still wired (from file dossier spirits) but the old ghost-panel rendering in `departedHtml` is gone. The `[data-ghost]` wiring now sets `state.ghost` but it's not read anywhere meaningful any more. That's fine — it just sets state without effect. The key thing is removing the `lastWords` import to avoid a TS error.
+
+Let me remove it:
+[tool] Editing main.ts
+[tool] status: Completed
+Now also check whether `resurrectIssueUrl` is used — it was in the requirements spec but let me confirm it's actually called:
+[tool] Searching for 'resurrectIssueUrl' in main.ts
+[tool] status: Completed
+It's imported but not used anywhere in main.ts. That would cause a TS error. Let me remove it too:
+[tool] Editing main.ts
+[tool] status: Completed
+Now run the TypeScript check and tests:
+[tool] Completing #2, #3
+[tool] status: Completed
+[tool] Running: cd /home/sandbox/exhume && npm test 2>&1
+[tool] status: Completed
+[tool] Running: cd /home/sandbox/exhume && npx tsc --noEmit 2>&1
+[tool] status: Completed
+[tool] Running: cd /home/sandbox/exhume/web && npx vite build 2>&1
+[tool] status: Completed
+All three pass cleanly. Now tick tasks 3 and 4 in `tasks.md`:
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #4, #5
+[tool] status: Completed
+[tool] Goal complete
+[tool] status: Completed
+Done. Here's what changed:
+
+**Task 3 — Seance tab CSS** (`web/src/style.css`):
+Added 14 CSS classes covering the question input row, example question chips, answer block (intent label, monospace pre, citations), individual citation types (SHA, file link, author), the supported-questions list, and the provenance footer — all using `var(--bone)`, `var(--brass)`, `var(--line)` etc., with a full `[data-theme="thermal"]` override block.
+
+**Task 4 — Departed tab** (`web/src/main.ts` + `web/src/style.css`):
+- `departedHtml()` now delegates to `obituariesListHtml()` or `lastWordsTabHtml()` from `card.ts`, driven by `state.departedView`.
+- `obituaryHtml()` appends `ifLeavesHtml(ifLeaves(...))` — the "If they leave" section with clickable orphaned and bus-factor-1 files.
+- `wirePane()` wires `[data-dep-view]` buttons so the toggle actually switches views.
+- CSS added: the toggle bar (`.departed-toggle`, `.dep-toggle-btn`), last-words rows (`.lw-row`, `.lw-author`, `.lw-msg`), and if-leaves groups (`.ifl-section`, `.ifl-group`, `.ifl-label`), all with Thermal overrides.
+
+Also cleaned up two unused imports (`lastWords`, `resurrectIssueUrl`) that would have broken the TS check, and wired the previously unconnected `#export-haunted-html` button.

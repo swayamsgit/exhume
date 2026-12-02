@@ -1,0 +1,57 @@
+[tool] Creating task list: Complete tasks 1 and 2 of viewer-product spec: states.ts ...
+[tool] status: Completed
+[tool] Reading states.ts:1, landing.ts:1
+[tool] Reading tasks.md:1
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading main.ts:1, requirements.md:1
+[tool] status: Completed
+[tool] Reading design.md:1, listing src
+[tool] status: Completed
+[tool] Reading listing exhume, package.json:1
+[tool] status: Completed
+[tool] Reading product.test.ts:1
+[tool] status: Completed
+[tool] Reading share.test.ts:1-30, tsconfig.json:1, vite.config.ts:1
+[tool] status: Completed
+Now I have a complete picture. Both `states.ts` and `landing.ts` are already well-implemented from the interrupted run. I need to:
+
+1. Write unit tests for `states.ts` (task 1 requirement says "with unit tests for classification")
+2. Verify `landing.ts` and the `main.ts` wiring are complete (the mark-returns-home and deep-link support are already in `main.ts`)
+3. Tick tasks 1 and 2 in the spec
+4. Run the validation checks
+[tool] Completing #1, #2, #3
+[tool] status: Completed
+Good. Now I'll write the unit tests for `states.ts` and tick the spec tasks.
+[tool] Creating states.test.ts
+[tool] status: Completed
+[tool] Completing #4
+[tool] status: Completed
+Both `landing.ts` and the `main.ts` wiring are already complete (confirmed by reading the files). I'll mark tasks 5 and 6 done and go straight to running the checks.
+[tool] Completing #5, #6
+[tool] status: Completed
+[tool] Running: cd /home/sandbox/exhume && npm test 2>&1
+[tool] status: Completed
+217/217 tests pass. Now run the type check and the web build.
+[tool] Running: cd /home/sandbox/exhume && npx tsc --noEmit 2>&1
+[tool] status: Completed
+[tool] Running: cd /home/sandbox/exhume/web && npx vite build 2>&1
+[tool] status: Completed
+All clean. Now tick the spec tasks and mark the final todo item complete.
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #7
+[tool] status: Completed
+All done. Here's what was verified:
+
+**Task 1 – states.ts with unit tests**
+`web/src/states.ts` was already complete from the interrupted run: `ViewerError`/`ViewerErrorKind` types, all five classification functions (`classifyError`, `invalidRepoError`, `emptyRepoError`, `noHistoryError`, `emptySearchError`), and `friendlyPanel` with XSS-safe escaping. I added `test/states.test.ts` (55 tests) covering every classification path, all escaping cases, every button variant, and all seven `ViewerErrorKind` values.
+
+**Task 2 – Landing screen and mark returns home**
+`web/src/landing.ts` was already complete: `LandingEntry` interface, `card()` renderer, `renderLanding()` with the grid + "Raise" form + `onLoad` callback. `main.ts` already wires this correctly: `boot()` calls `renderLanding` when no `?repo=` param is present; the mark button in `shell()` removes all URL params and re-calls `renderLanding`; `?repo=` deep links bypass the landing and load directly.
+
+**Validation results:**
+- `npm test`: 217/217 passed (8 files)
+- `npx tsc --noEmit`: no errors
+- `cd web && npx vite build`: clean build (72.59 kB JS)
+- Spec tasks 1 and 2 ticked in `.kiro/specs/viewer-product/tasks.md`
