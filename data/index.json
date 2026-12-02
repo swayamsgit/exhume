@@ -1,0 +1,98 @@
+[
+ {
+  "repo": "jashkenas/backbone",
+  "file": "jashkenas__backbone.json",
+  "commits": 2600,
+  "files": 277,
+  "first": "2010-09-30T15:48:05-04:00",
+  "last": "2026-11-17T18:06:23+01:00"
+ },
+ {
+  "repo": "gruntjs/grunt",
+  "file": "gruntjs__grunt.json",
+  "commits": 1459,
+  "files": 343,
+  "first": "2011-09-21T08:15:24-07:00",
+  "last": "2026-08-13T19:27:14-07:00"
+ },
+ {
+  "repo": "adobe/brackets",
+  "file": "adobe__brackets.json",
+  "commits": 12011,
+  "files": 6771,
+  "first": "2011-12-07T13:20:16-08:00",
+  "last": "2021-03-18T19:22:19+05:30"
+ },
+ {
+  "repo": "request/request",
+  "file": "request__request.json",
+  "commits": 1590,
+  "files": 253,
+  "first": "2010-05-07T15:03:37-07:00",
+  "last": "2020-02-11T15:39:46-08:00"
+ },
+ {
+  "repo": "bower/bower",
+  "file": "bower__bower.json",
+  "commits": 2353,
+  "files": 655,
+  "first": "2012-09-06T17:11:42-07:00",
+  "last": "2024-10-13T13:45:04+03:00"
+ },
+ {
+  "repo": "Marak/colors.js",
+  "file": "Marak__colors.js.json",
+  "commits": 216,
+  "files": 39,
+  "first": "2010-06-11T02:56:25-04:00",
+  "last": "2026-10-21T15:09:47-04:00"
+ },
+ {
+  "repo": "jquery/jquery-mobile",
+  "file": "jquery__jquery-mobile.json",
+  "commits": 11755,
+  "files": 5119,
+  "first": "2010-09-10T18:23:13-04:00",
+  "last": "2021-10-07T19:23:39+02:00"
+ },
+ {
+  "repo": "left-pad/left-pad",
+  "file": "left-pad__left-pad.json",
+  "commits": 56,
+  "files": 14,
+  "first": "2014-03-14T02:09:47-07:00",
+  "last": "2019-03-13T12:32:06-07:00"
+ },
+ {
+  "repo": "jrburke/requirejs",
+  "file": "jrburke__requirejs.json",
+  "commits": 1252,
+  "files": 1164,
+  "first": "2009-09-27T22:32:33-07:00",
+  "last": "2025-11-30T14:18:13-08:00"
+ },
+ {
+  "repo": "twitter/typeahead.js",
+  "file": "twitter__typeahead.js.json",
+  "commits": 487,
+  "files": 173,
+  "first": "2013-02-19T11:45:28-08:00",
+  "last": "2015-04-27T01:41:07+00:00"
+ },
+ {
+  "repo": "browserify/browserify",
+  "file": "browserify__browserify.json",
+  "commits": 2081,
+  "files": 804,
+  "first": "2010-09-22T08:10:09-08:00",
+  "last": "2026-09-22T18:35:54+02:00"
+ },
+ {
+  "repo": "Modernizr/Modernizr",
+  "file": "Modernizr__Modernizr.json",
+  "commits": 1970,
+  "files": 6715,
+  "first": "2009-09-24T19:28:05-04:00",
+  "last": "2026-09-03T17:05:36+02:00"
+ }
+]
