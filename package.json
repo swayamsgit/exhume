@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "build:action": "esbuild action/src/main.ts --bundle --platform=node --target=node20 --format=cjs --outfile=action/dist/index.cjs --external:typescript",
     "test": "vitest run",
     "mcp": "node dist/mcp/index.js",
     "report": "tsx src/cli.ts",
@@ -31,6 +32,7 @@
     "@types/d3-hierarchy": "^3.1.7",
     "@types/node": "^22.0.0",
     "d3-hierarchy": "^3.1.2",
+    "esbuild": "^0.24.0",
     "fast-check": "^3.22.0",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",

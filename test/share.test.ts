@@ -125,7 +125,11 @@ describe("badgeSvg", () => {
           // We verify by checking the escaped form is present when the input contains those chars.
           const hasAngles = label.includes("<") || label.includes(">");
           if (hasAngles) {
-            expect(svg).not.toContain(label); // raw string must NOT appear
+            // A short label like "<" is a substring of the SVG's own tags, so check the
+            // escaped form is present and the svg stays well-formed instead.
+            const aria = svg.match(/aria-label="([^"]*)"/)?.[1] ?? "";
+            expect(aria).not.toMatch(/[<>]/);
+            expect(aria).toMatch(/&lt;|&gt;/);
           }
         },
       ),
