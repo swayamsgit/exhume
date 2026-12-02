@@ -39,7 +39,7 @@ export function renderLanding(
   <header class="landing-header">
     <div class="landing-mark">EXHUME</div>
     <p class="landing-tagline">Ask the dead why any file is still here.</p>
-    <p class="landing-sub">Reads git history. No model, no network, no guessing.</p>
+    <p class="landing-sub">Reads git history. No model, no guessing. Every answer cites a commit.</p>
   </header>
 
   <section class="landing-crypt">
