@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import {
+  buildFileIndex,
+  buildReport,
+  chronological,
+  findGhosts,
+  lastWords,
+  resurrectBundle,
+  whyExists,
+} from "../core/index.js";
+import { loadCommits } from "./repo.js";
+
+const server = new McpServer({ name: "exhume", version: "0.1.0" });
+const repoArg = z.string().optional().describe("Path to a local git repo. Defaults to EXHUME_REPO or the working directory.");
+const text = (s: string) => ({ content: [{ type: "text" as const, text: s }] });
+const day = (iso: string) => iso.slice(0, 10);
+const fail = (e: unknown) => ({ isError: true, ...text(e instanceof Error ? e.message : String(e)) });
+
+server.tool(
+  "ghosts",
+  "List contributors who have gone quiet, and files that were deleted. Use this to learn who built the code and who is no longer around.",
+  { repo: repoArg, silentDays: z.number().int().min(30).max(5000).default(365).describe("Days without a commit before someone counts as gone.") },
+  async ({ repo, silentDays }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const now = chronological(commits).at(-1)!.date;
+      const g = findGhosts(commits, now, silentDays);
+      const report = buildReport(commits, now);
+      const lines = g.slice(0, 25).map((x) => `- ${x.name}: ${x.commits} commits, ${day(x.firstCommit)} to ${day(x.lastCommit)}, silent ${x.daysSilent} days`);
+      return text(`${g.length} departed contributor(s):\n${lines.join("\n") || "- none"}\n\n${report.deleted.length} deleted file(s). Most recent:\n${report.deleted.slice(0, 15).map((p) => `- ${p}`).join("\n") || "- none"}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "why_exists",
+  "Explain why a file exists: who created it, when, in which commit, what turning points reshaped it, and which issues or PRs it links to.",
+  { repo: repoArg, path: z.string().describe("File path relative to the repo root.") },
+  async ({ repo, path }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const w = whyExists(commits, path);
+      if (!w) return fail(`No history for ${path}. Check the path, or it may have been renamed.`);
+      const parts = [
+        `${path} is ${w.alive ? "alive" : "deleted"}.`,
+        w.born ? `Born ${day(w.born.date)} in ${w.born.sha.slice(0, 7)} by ${w.born.author}: "${w.born.subject}"` : "",
+        w.lastTouch ? `Last touched ${day(w.lastTouch.date)} by ${w.lastTouch.author}: "${w.lastTouch.subject}"` : "",
+        w.removedBy ? `Removed in ${w.removedBy.sha.slice(0, 7)}.` : "",
+        w.turningPoints.length ? `Turning points:\n${w.turningPoints.map((c) => `- ${day(c.date)} ${c.sha.slice(0, 7)} ${c.author}: ${c.subject}`).join("\n")}` : "",
+        w.references.length ? `Linked: ${[...new Set(w.references.filter((r) => r.kind !== "revert").map((r) => r.ref))].join(", ")}` : "",
+        `Authors: ${Object.entries(w.authors).sort((a, b) => b[1] - a[1]).map(([n, k]) => `${n} (${k})`).join(", ")}`,
+      ];
+      return text(parts.filter(Boolean).join("\n"));
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "hotspots",
+  "Files that are haunted: rewritten often, with the people who wrote them gone. Check these before editing.",
+  { repo: repoArg, limit: z.number().int().min(1).max(50).default(10) },
+  async ({ repo, limit }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const r = buildReport(commits);
+      const rank = r.files.filter((f) => f.alive).sort((a, b) => b.commits * b.decay - a.commits * a.decay).slice(0, limit);
+      return text(rank.map((f) => `- ${f.path}: ${f.haunting}, ${f.commits} commits, decay ${f.decay.toFixed(2)}, bus factor ${f.busFactor}, last touched ${day(f.lastTouched)}`).join("\n") || "No files.");
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "bus_factor",
+  "Bus factor for a file or folder: how few people wrote half of its history.",
+  { repo: repoArg, path: z.string().describe("File or folder prefix.") },
+  async ({ repo, path }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const r = buildReport(commits);
+      const hit = r.files.filter((f) => f.path === path || f.path.startsWith(path.replace(/\/?$/, "/")));
+      if (!hit.length) return fail(`Nothing found under ${path}.`);
+      const idx = buildFileIndex(commits);
+      const authors: Record<string, number> = {};
+      for (const f of hit) for (const [n, k] of Object.entries(idx.get(f.path)!.authors)) authors[n] = (authors[n] ?? 0) + k;
+      const sorted = Object.entries(authors).sort((a, b) => b[1] - a[1]);
+      const total = sorted.reduce((s, [, k]) => s + k, 0);
+      let cum = 0, bf = 0;
+      for (const [, k] of sorted) { cum += k; bf += 1; if (cum * 2 >= total) break; }
+      return text(`Bus factor ${bf} across ${hit.length} file(s).\n${sorted.slice(0, 8).map(([n, k]) => `- ${n}: ${Math.round((k / total) * 100)}%`).join("\n")}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "time_travel",
+  "Show what a file or folder looked like as of a date: which files existed and who touched them last.",
+  { repo: repoArg, date: z.string().describe("ISO date, e.g. 2021-06-30."), prefix: z.string().default("") },
+  async ({ repo, date, prefix }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const cutoff = Date.parse(date);
+      if (Number.isNaN(cutoff)) return fail(`Could not read the date "${date}".`);
+      const past = commits.filter((c) => Date.parse(c.date) <= cutoff);
+      if (!past.length) return fail(`The repo has no commits on or before ${date}.`);
+      const idx = buildFileIndex(past);
+      const files = [...idx.values()].filter((f) => f.alive && f.path.startsWith(prefix));
+      return text(`${files.length} file(s) existed on ${date}${prefix ? ` under ${prefix}` : ""}:\n${files.slice(0, 40).map((f) => `- ${f.path} (last touched ${day(f.lastTouched)})`).join("\n")}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "last_words",
+  "A dossier for one contributor: first and last commits, favourite files, and their final messages.",
+  { repo: repoArg, author: z.string().describe("Author name exactly as git shows it.") },
+  async ({ repo, author }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const w = lastWords(commits, author);
+      if (!w) return fail(`No commits by "${author}".`);
+      return text([
+        `${w.author}: ${w.commits} commits, ${day(w.first.date)} to ${day(w.last.date)}.`,
+        `Favourite files: ${w.favoriteFiles.join(", ")}`,
+        `Last words:\n${w.lastSubjects.map((s) => `- "${s}"`).join("\n")}`,
+      ].join("\n"));
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "resurrect_bundle",
+  "Generate a Kiro spec (requirements, design, tasks) and a steering note for reviving a dead or abandoned module, built from its git history.",
+  { repo: repoArg, module: z.string().describe("Folder or file prefix to revive.") },
+  async ({ repo, module }) => {
+    try {
+      const { commits } = await loadCommits(repo);
+      const b = resurrectBundle(commits, module);
+      if (!b) return fail(`No history under ${module}.`);
+      return text(`## requirements.md\n${b.requirements}\n\n## design.md\n${b.design}\n\n## tasks.md\n${b.tasks}\n\n## steering/history.md\n${b.steering}`);
+    } catch (e) { return fail(e); }
+  },
+);
+
+await server.connect(new StdioServerTransport());
