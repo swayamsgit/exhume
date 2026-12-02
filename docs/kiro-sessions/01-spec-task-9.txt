@@ -1,0 +1,42 @@
+[tool] Creating task list: Implement task 9: add src/core/github.ts with fetchGithub...
+[tool] status: Completed
+[tool] Reading tasks.md:1, requirements.md:1, design.md:1, types.ts:1, index.ts:1
+[tool] status: Completed
+[tool] Reading gitlog.ts:1, analysis.ts:1
+[tool] status: Completed
+[tool] Completing #1, #2, #3
+[tool] status: Completed
+Now let me look at an existing test file to understand test conventions:
+[tool] Finding test/**/*.test.ts in exhume
+[tool] status: Completed
+[tool] Reading analysis.test.ts:1-50
+[tool] status: Completed
+Now I have everything I need. Let me create the implementation:
+[tool] Creating github.ts
+[tool] status: Completed
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Completing #4, #5
+[tool] status: Completed
+Now write the test file:
+[tool] Creating github.test.ts
+[tool] status: Completed
+[tool] Completing #6
+[tool] status: Completed
+[tool] Running: npm test 2>&1
+[tool] status: Completed
+All 26 tests pass. Now mark task 9 done in tasks.md:
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #7, #8
+[tool] status: Completed
+[tool] Goal complete
+[tool] status: Completed
+Done. Here's what was added:
+**`src/core/github.ts`** — `fetchGithubHistory(owner, repo, opts)` that:
+- Calls `GET /repos/{owner}/{repo}/commits` to list SHAs, then fetches each commit's detail concurrently for the file list (the list endpoint doesn't include files).
+- Maps GitHub file statuses (`added → A`, `modified/changed → M`, `removed → D`, `renamed → R` with `from`) to `FileChange`.
+- Takes `perPage`, `maxPages`, `token`, and an injectable `fetchFn` for offline testing.
+- Uses only global `fetch` and standard types — no Node-only imports.
+**`test/github.test.ts`** — 9 tests with a fake fetch wired to two synthetic commits (one add, one rename + modify). They assert the full `Commit[]` shape, rename-following through `buildFileIndex`, error propagation on non-OK status, and that the `Authorization` header is set when a token is passed.
+All 26 tests pass (`npm test`: 3 test files, 0 failures).

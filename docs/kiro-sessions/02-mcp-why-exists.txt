@@ -1,0 +1,3 @@
+[tool] Running: @exhume/why_exists
+[tool] status: Completed
+**web/src/style.css** has a single author: **Swayams Mohanty**, who created it on 2026-12-02 when the Spirit Board viewer was first built. All six commits to the file are his, so the bus factor is one. It keeps changing because the visual design is still being settled — the most recent edit locked in "Thermal" as the sole colour theme, replacing an earlier multi-theme approach.
