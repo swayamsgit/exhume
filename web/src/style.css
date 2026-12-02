@@ -180,3 +180,9 @@ a:hover { border-bottom-color: var(--brass); }
 [data-theme="thermal"] .fx.crt { display: block; position: fixed; z-index: 61; mix-blend-mode: screen; opacity: .10; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); animation: shimmer .5s steps(3) infinite; }
 @keyframes shimmer { 0% { background-position: 0 0; } 33% { background-position: 40px 20px; } 66% { background-position: 10px 60px; } 100% { background-position: 0 0; } }
 
+
+.summon { display: flex; gap: 6px; }
+.summon input { background: var(--ink-2); border: 1px solid var(--line); color: var(--bone); padding: 7px 10px; width: 170px; font: inherit; }
+.summon button { background: transparent; border: 1px solid var(--brassline); color: var(--brass); padding: 7px 12px; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
+.summon button:hover { background: var(--brass); color: var(--btn-text); }
+.loading .btn1 { margin-top: 14px; }
