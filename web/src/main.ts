@@ -9,6 +9,10 @@ import {
   resurrectBundle,
   unpack,
   whyExists,
+  curseList,
+  hauntedReport,
+  obituary,
+  whoToAsk,
   type Commit,
   type Packed,
   type RepoReport,
@@ -31,8 +35,15 @@ const state = {
   rows: new Map<string, FileRow>(),
   sel: null as Sel | null,
   showDead: false,
-  tab: "dossier" as "dossier" | "departed",
+  tab: "dossier" as "dossier" | "departed" | "curse",
   ghost: "" as string,
+  obituaryAuthor: "" as string,
+  // Timeline: index into state.commits (0 = all commits shown)
+  timelineIdx: 0 as number,
+  // Derived from timeline: commits up to timelineIdx, report and rows from that slice
+  viewCommits: [] as Commit[],
+  viewReport: null as RepoReport | null,
+  viewRows: new Map<string, FileRow>(),
 };
 
 const THEMES = ["thermal"] as const;
@@ -51,7 +62,7 @@ function setTheme(t: Theme) {
   document.documentElement.dataset.theme = t;
   const u = new URL(location.href); u.searchParams.set("theme", t); history.replaceState(null, "", u);
   document.querySelectorAll<HTMLButtonElement>(".themes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.t === t)));
-  if (state.report) { renderMap(); }
+  if (state.viewReport) { renderMap(); }
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -59,9 +70,9 @@ const day = (iso: string) => iso.slice(0, 10);
 const year = (iso: string) => iso.slice(0, 4);
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const pretty = (days: number) => (days >= 730 ? `${Math.floor(days / 365)} years` : days >= 60 ? `${Math.floor(days / 30)} months` : `${days} days`);
-const ghostSet = () => new Set(state.report!.ghosts.map((g) => g.name));
+const ghostSet = () => new Set(state.viewReport!.ghosts.map((g) => g.name));
 
-/* decay ramp: bone, dust, rust, soot */
+/* decay ramp */
 function ramp(t: number): string {
   const STOPS = RAMPS[theme()] ?? RAMPS.crypt;
   const x = Math.min(0.9999, Math.max(0, t)) * (STOPS.length - 1);
@@ -70,6 +81,35 @@ function ramp(t: number): string {
   const ch = (s: string, k: number) => parseInt(s.slice(1 + k * 2, 3 + k * 2), 16);
   const mix = (k: number) => Math.round(ch(a, k) + (ch(b, k) - ch(a, k)) * f);
   return `rgb(${mix(0)},${mix(1)},${mix(2)})`;
+}
+
+/* ── Timeline helpers ─────────────────────────────────────────────────────── */
+
+/** Rebuild viewCommits/viewReport/viewRows from state.timelineIdx. */
+function applyTimeline() {
+  const all = state.commits;
+  const idx = state.timelineIdx;
+  const slice = idx === 0 || idx >= all.length ? all : all.slice(0, idx + 1);
+  state.viewCommits = slice;
+  state.viewReport = buildReport(slice);
+  state.viewRows = new Map(state.viewReport.files.map((f) => [f.path, f]));
+}
+
+/** Return the ISO date string for the last commit in the current view. */
+function viewDate(): string {
+  const c = state.viewCommits;
+  return c.length ? c[c.length - 1].date : "";
+}
+
+/** Sync the scrubber value and label to state.timelineIdx. */
+function syncScrubber() {
+  const input = document.getElementById("scrubber") as HTMLInputElement | null;
+  const label = document.getElementById("scrubber-label") as HTMLElement | null;
+  if (!input || !label) return;
+  input.max = String(state.commits.length - 1);
+  input.value = String(state.timelineIdx === 0 ? state.commits.length - 1 : state.timelineIdx);
+  const d = viewDate();
+  label.textContent = d ? day(d) : "";
 }
 
 async function boot() {
@@ -99,6 +139,8 @@ async function load(repo: string) {
   state.repo = repo;
   state.sel = null;
   state.ghost = "";
+  state.obituaryAuthor = "";
+  state.timelineIdx = 0;
   shell();
   const canvas = document.querySelector(".canvas")!;
   canvas.insertAdjacentHTML("beforeend", `<div class="loading" id="ld">Raising ${esc(repo)}…</div>`);
@@ -119,18 +161,43 @@ async function load(repo: string) {
   }
   state.commits = chronological(list);
   state.bySha = new Map(state.commits.map((c) => [c.sha, c]));
-  state.report = buildReport(state.commits);
-  state.rows = new Map(state.report.files.map((f) => [f.path, f]));
+
+  // Check ?at= param before building default report
+  const qp = new URLSearchParams(location.search);
+  const atParam = qp.get("at");
+  if (atParam) {
+    // Find the last commit index on or before the given date
+    const atMs = Date.parse(atParam);
+    if (!isNaN(atMs)) {
+      let best = state.commits.length - 1;
+      for (let i = state.commits.length - 1; i >= 0; i--) {
+        if (Date.parse(state.commits[i].date) <= atMs) { best = i; break; }
+        best = 0;
+      }
+      state.timelineIdx = best;
+    }
+  }
+
+  applyTimeline();
+  state.report = state.viewReport;
+  state.rows = state.viewRows;
+
   document.getElementById("ld")?.remove();
   const url = new URL(location.href);
   url.searchParams.set("repo", repo);
   history.replaceState(null, "", url);
   renderStrip();
-  const qp = new URLSearchParams(location.search);
+  syncScrubber();
+
   const f = qp.get("file"), d = qp.get("dir");
-  if (f && state.rows.has(f)) state.sel = { kind: "file", path: f };
+  if (f && state.viewRows.has(f)) state.sel = { kind: "file", path: f };
   else if (d) state.sel = { kind: "dir", path: d };
-  if (qp.get("tab") === "departed") state.tab = "departed";
+
+  const tabParam = qp.get("tab");
+  if (tabParam === "departed") state.tab = "departed";
+  else if (tabParam === "curse") state.tab = "curse";
+  else state.tab = "dossier";
+
   renderMap();
   renderBoard();
   if (qp.get("resurrect") && state.sel) resurrect(state.sel.path);
@@ -147,11 +214,21 @@ function shell() {
   <div class="stage">
     <div class="map">
       <div class="strip" id="strip"></div>
+      <div class="scrubber-row" id="scrubber-row">
+        <span class="scrubber-label-left" id="scrubber-start"></span>
+        <input type="range" id="scrubber" class="scrubber" min="0" max="100" step="1" value="100" aria-label="Timeline" />
+        <span class="scrubber-date" id="scrubber-label"></span>
+        <span class="scrubber-label-right" id="scrubber-end"></span>
+      </div>
       <div class="canvas" id="canvas"><svg id="svg"></svg><div class="fx lantern" id="lantern"></div><div class="tip" id="tip"></div></div>
       <div class="legend"><span>alive and tended</span><span class="ramp"></span><span>orphaned, long untouched</span><span style="margin-left:18px"><i class="sw"></i>deleted</span><span style="margin-left:auto">size is how many times a file was rewritten</span></div>
     </div>
     <aside class="board">
-      <div class="tabs" role="tablist"><button role="tab" data-tab="dossier">Summon</button><button role="tab" data-tab="departed">The departed</button></div>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="dossier">Summon</button>
+        <button role="tab" data-tab="departed">The departed</button>
+        <button role="tab" data-tab="curse">Curse</button>
+      </div>
       <div class="pane" id="pane"></div>
     </aside>
   </div>`;
@@ -170,7 +247,40 @@ function shell() {
   document.querySelectorAll<HTMLButtonElement>(".themes button").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.t as Theme)));
   const cv = document.getElementById("canvas")!;
   cv.addEventListener("mousemove", (e) => { const r = cv.getBoundingClientRect(); const l = document.getElementById("lantern")!; l.style.setProperty("--mx", e.clientX - r.left + "px"); l.style.setProperty("--my", e.clientY - r.top + "px"); });
-  window.addEventListener("resize", debounce(() => state.report && renderMap(), 150));
+  window.addEventListener("resize", debounce(() => state.viewReport && renderMap(), 150));
+
+  // Wire timeline scrubber (debounced)
+  const debouncedScrub = debounce((val: number) => {
+    state.timelineIdx = val >= state.commits.length - 1 ? 0 : val;
+    applyTimeline();
+    state.report = state.viewReport;
+    state.rows = state.viewRows;
+    // Update the at= URL param
+    const u = new URL(location.href);
+    if (state.timelineIdx === 0) {
+      u.searchParams.delete("at");
+    } else {
+      u.searchParams.set("at", day(viewDate()));
+    }
+    history.replaceState(null, "", u);
+    const lbl = document.getElementById("scrubber-label");
+    if (lbl) lbl.textContent = day(viewDate());
+    renderStrip();
+    renderMap();
+    renderBoard();
+  }, 120);
+
+  // We use an immediately-wired input event; the actual handler is attached after scrubber exists in DOM
+  // (scrubber is in the shell HTML so it exists now)
+  document.getElementById("scrubber")?.addEventListener("input", (ev) => {
+    const val = parseInt((ev.target as HTMLInputElement).value, 10);
+    const lbl = document.getElementById("scrubber-label");
+    if (lbl && state.commits.length) {
+      const c = state.commits[Math.min(val, state.commits.length - 1)];
+      if (c) lbl.textContent = day(c.date);
+    }
+    debouncedScrub(val);
+  });
 }
 
 function debounce<T extends (...a: never[]) => void>(fn: T, ms: number) {
@@ -179,23 +289,31 @@ function debounce<T extends (...a: never[]) => void>(fn: T, ms: number) {
 }
 
 function renderStrip() {
-  const r = state.report!;
+  const r = state.viewReport!;
   const alive = r.files.filter((f) => f.alive);
   const haunted = alive.filter((f) => f.haunting === "haunted").length;
+  const vc = state.viewCommits;
   const a = state.commits[0].date, z = state.commits[state.commits.length - 1].date;
+  const isFiltered = state.timelineIdx > 0 && state.timelineIdx < state.commits.length - 1;
   document.getElementById("strip")!.innerHTML = `
     <h1>${esc(state.repo)}</h1>
-    <span><b>${state.commits.length.toLocaleString()}</b> commits, ${year(a)} to ${year(z)}</span>
+    <span><b>${vc.length.toLocaleString()}</b>${isFiltered ? `<span class="scrubber-filtered"> of ${state.commits.length.toLocaleString()}</span>` : ""} commits, ${year(a)} to ${year(z)}</span>
     <span><b>${r.ghosts.length}</b> departed authors</span>
     <span><b>${haunted}</b> haunted files</span>
     <span><b>${r.deleted.length.toLocaleString()}</b> buried</span>
     <label><input type="checkbox" id="dead" ${state.showDead ? "checked" : ""}/> show the dead</label>`;
   document.getElementById("dead")!.addEventListener("change", (e) => { state.showDead = (e.target as HTMLInputElement).checked; renderMap(); });
+
+  // Set scrubber range endpoints
+  const startEl = document.getElementById("scrubber-start");
+  const endEl = document.getElementById("scrubber-end");
+  if (startEl) startEl.textContent = year(a);
+  if (endEl) endEl.textContent = year(z);
 }
 
 function buildTree(): TreeNode {
   const root: TreeNode = { name: "", path: "", children: [] };
-  for (const f of state.report!.files) {
+  for (const f of state.viewReport!.files) {
     if (!f.alive && !state.showDead) continue;
     const parts = f.path.split("/");
     let cur = root;
@@ -220,13 +338,13 @@ function renderMap() {
   const leaves = laid.leaves();
   const dirs = laid.descendants().filter((n) => n.children && n.depth > 0 && n.x1 - n.x0 > 40 && n.y1 - n.y0 > 22);
   const sel = state.sel;
-  const sorted = state.report!.files.filter((f) => f.alive).map((f) => f.decay).sort((a, b) => a - b);
+  const sorted = state.viewReport!.files.filter((f) => f.alive).map((f) => f.decay).sort((a, b) => a - b);
   const pct = (d: number) => {
     let lo = 0, hi = sorted.length;
     while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < d) lo = m + 1; else hi = m; }
     return sorted.length ? lo / sorted.length : 0;
   };
-  const topHaunted = new Set(state.report!.files.filter((f) => f.alive && f.haunting === "haunted").sort((a, b) => b.commits * b.decay - a.commits * a.decay).slice(0, 25).map((f) => f.path));
+  const topHaunted = new Set(state.viewReport!.files.filter((f) => f.alive && f.haunting === "haunted").sort((a, b) => b.commits * b.decay - a.commits * a.decay).slice(0, 25).map((f) => f.path));
   let out = "";
   for (const d of dirs) {
     const on = sel?.kind === "dir" && sel.path === d.data.path;
@@ -247,9 +365,7 @@ function renderMap() {
   const tip = document.getElementById("tip")!;
   svg.querySelectorAll<SVGRectElement>("rect.cell").forEach((el) => {
     el.addEventListener("mousemove", (ev) => {
-      const r = state.rows.get(el.dataset.path!)!;
-      const g = ghostSet();
-      void g;
+      const r = state.viewRows.get(el.dataset.path!)!;
       tip.innerHTML = `<div class="p">${esc(r.path)}</div><div class="m">${r.alive ? `${r.commits} rewrites · last touched ${day(r.lastTouched)}` : `buried · last touched ${day(r.lastTouched)}`}</div>`;
       tip.classList.add("on");
       const b = box.getBoundingClientRect();
@@ -266,6 +382,7 @@ function renderMap() {
 function select(s: Sel) {
   state.sel = s;
   state.tab = "dossier";
+  state.obituaryAuthor = "";
   renderMap();
   renderBoard();
 }
@@ -274,12 +391,18 @@ function renderBoard() {
   document.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
   const pane = document.getElementById("pane")!;
   pane.scrollTop = 0;
-  pane.innerHTML = state.tab === "departed" ? departedHtml() : state.sel ? (state.sel.kind === "file" ? fileHtml(state.sel.path) : dirHtml(state.sel.path)) : emptyHtml();
+  if (state.tab === "curse") {
+    pane.innerHTML = curseHtml();
+  } else if (state.tab === "departed") {
+    pane.innerHTML = departedHtml();
+  } else {
+    pane.innerHTML = state.sel ? (state.sel.kind === "file" ? fileHtml(state.sel.path) : dirHtml(state.sel.path)) : emptyHtml();
+  }
   wirePane(pane);
 }
 
 function emptyHtml() {
-  const r = state.report!;
+  const r = state.viewReport!;
   const worst = r.files.filter((f) => f.alive).sort((a, b) => b.commits * b.decay - a.commits * a.decay)[0];
   return `<div class="empty">
     <p class="eyebrow">The board is quiet</p>
@@ -291,7 +414,7 @@ function emptyHtml() {
 }
 
 function spiritsHtml(authors: Record<string, number>, limit = 7) {
-  const g = new Map(state.report!.ghosts.map((x) => [x.name, x]));
+  const g = new Map(state.viewReport!.ghosts.map((x) => [x.name, x]));
   const total = Object.values(authors).reduce((s, n) => s + n, 0) || 1;
   return Object.entries(authors).sort((a, b) => b[1] - a[1]).slice(0, limit).map(([n, k]) => {
     const gh = g.get(n);
@@ -319,14 +442,14 @@ function refLinks(refs: Array<{ kind: string; ref: string }>) {
 }
 
 function fileHtml(path: string) {
-  const row = state.rows.get(path);
-  const w = whyExists(state.commits, path);
+  const row = state.viewRows.get(path);
+  const w = whyExists(state.viewCommits, path);
   if (!row || !w) return emptyHtml();
   const g = ghostSet();
   const total = Object.values(w.authors).reduce((s, n) => s + n, 0);
   const goneShare = Object.entries(w.authors).filter(([n]) => g.has(n)).reduce((s, [, k]) => s + k, 0) / (total || 1);
-  const idx = buildFileIndex(state.commits).get(path);
-  const days = Math.floor((Date.parse(state.report!.now) - Date.parse(row.lastTouched)) / 86400000);
+  const idx = buildFileIndex(state.viewCommits).get(path);
+  const days = Math.floor((Date.parse(state.viewReport!.now) - Date.parse(row.lastTouched)) / 86400000);
   const verdict = !row.alive
     ? `Buried in <em>${year(row.lastTouched)}</em>. It lived ${pretty(Math.floor((Date.parse(row.lastTouched) - Date.parse(row.firstTouched)) / 86400000))}.`
     : row.haunting === "haunted"
@@ -338,8 +461,8 @@ function fileHtml(path: string) {
     <p class="eyebrow">Summoned</p>
     <p class="path">${esc(path)}<span class="badge ${row.alive ? row.haunting : "dead"}">${row.alive ? row.haunting : "buried"}</span></p>
     <p class="verdict">${verdict}</p>
-    ${w.born ? `<section><h3>Born ${day(w.born.date)}</h3><p class="quote">“${esc(clip(w.born.subject, 140))}”</p><div class="meta">${esc(w.born.author)} · ${esc(w.born.sha.slice(0, 7))}</div></section>` : ""}
-    ${w.lastTouch && w.lastTouch !== w.born ? `<section><h3>${row.alive ? "Last touched" : "Last breath"} ${day(w.lastTouch.date)}</h3><p class="quote">“${esc(clip(w.lastTouch.subject, 140))}”</p><div class="meta">${esc(w.lastTouch.author)} · ${esc(w.lastTouch.sha.slice(0, 7))}</div></section>` : ""}
+    ${w.born ? `<section><h3>Born ${day(w.born.date)}</h3><p class="quote">"${esc(clip(w.born.subject, 140))}"</p><div class="meta">${esc(w.born.author)} · ${esc(w.born.sha.slice(0, 7))}</div></section>` : ""}
+    ${w.lastTouch && w.lastTouch !== w.born ? `<section><h3>${row.alive ? "Last touched" : "Last breath"} ${day(w.lastTouch.date)}</h3><p class="quote">"${esc(clip(w.lastTouch.subject, 140))}"</p><div class="meta">${esc(w.lastTouch.author)} · ${esc(w.lastTouch.sha.slice(0, 7))}</div></section>` : ""}
     <section><h3>Spirits · bus factor ${row.busFactor}</h3>${spiritsHtml(w.authors)}</section>
     ${w.turningPoints.length ? `<section><h3>Turning points</h3>${w.turningPoints.map((c) => `<div class="tp"><span class="d">${day(c.date)}</span> ${esc(c.author)}<br/>${esc(clip(c.subject, 120))}</div>`).join("")}</section>` : ""}
     ${refLinks(w.references)}
@@ -351,10 +474,10 @@ function fileHtml(path: string) {
 }
 
 function dirHtml(prefix: string) {
-  const files = state.report!.files.filter((f) => f.path.startsWith(prefix + "/"));
+  const files = state.viewReport!.files.filter((f) => f.path.startsWith(prefix + "/"));
   if (!files.length) return emptyHtml();
   const alive = files.filter((f) => f.alive);
-  const idx = buildFileIndex(state.commits);
+  const idx = buildFileIndex(state.viewCommits);
   const authors: Record<string, number> = {};
   const shas: string[] = [];
   for (const f of files) { const h = idx.get(f.path); if (!h) continue; shas.push(...h.shas); for (const [n, k] of Object.entries(h.authors)) authors[n] = (authors[n] ?? 0) + k; }
@@ -375,14 +498,79 @@ function dirHtml(prefix: string) {
     </div>`;
 }
 
+/* ── Task 6: Curse tab ───────────────────────────────────────────────────── */
+
+function curseHtml(): string {
+  const entries = curseList(state.viewCommits, 15);
+  const maxScore = entries.length ? entries[0].score : 100;
+  const rows = entries.map((e) => {
+    const pct = Math.round((e.score / Math.max(1, maxScore)) * 100);
+    return `<div class="curse-row btn" data-pick="${esc(e.path)}">
+      <div class="curse-path">${esc(e.path)}<span class="badge ${e.haunting}">${e.haunting}</span></div>
+      <div class="curse-bar-wrap"><div class="curse-bar" style="width:${pct}%"></div><span class="curse-score">${e.score}</span></div>
+      <div class="curse-reason">${esc(e.reason)}</div>
+    </div>`;
+  }).join("");
+  return `
+    <p class="eyebrow">Curse list</p>
+    <p class="verdict">Top <em>${entries.length} files</em> ranked by risk score.</p>
+    <div class="curse-list">${rows || '<p class="meta">No cursed files in this slice.</p>'}</div>
+    <div class="actions">
+      <button class="btn2" id="export-haunted">Export HAUNTED.md</button>
+    </div>`;
+}
+
+/* ── Task 7: Departed tab with obituary pane ─────────────────────────────── */
+
+function obituaryHtml(author: string): string {
+  const obit = obituary(state.viewCommits, author);
+  if (!obit) return departedHtml();
+
+  // who-to-ask style note: list files this author solely owns
+  const soleNote = obit.solelyOwned.length
+    ? `<section><h3>Solely owns</h3>${obit.solelyOwned.slice(0, 8).map((p) => `<div class="spirit btn" data-pick="${esc(p)}"><span class="n">${esc(p)}</span></div>`).join("")}</section>`
+    : "";
+
+  // Who to ask for a sample of their files (show top contributors for first solely-owned file if any)
+  let whoNote = "";
+  if (obit.solelyOwned.length) {
+    const path = obit.solelyOwned[0];
+    const contributors = whoToAsk(state.viewCommits, path);
+    if (contributors.length > 1) {
+      const living = contributors.filter((c) => !c.departed).slice(0, 3);
+      if (living.length) {
+        whoNote = `<section><h3>Who to ask now — ${esc(path)}</h3><p class="meta">${living.map((c) => `${esc(c.name)} (${Math.round(c.share * 100)}%)`).join(", ")}</p></section>`;
+      }
+    }
+  }
+
+  return `
+    <button class="btn-back" data-obit-back="1">← All departed</button>
+    <p class="eyebrow" style="margin-top:14px">Obituary</p>
+    <p class="path">${esc(obit.author)}<span class="badge dead">departed</span></p>
+    <p class="verdict">Gone <em>${pretty(obit.daysSilent)}</em>. ${obit.commitCount} commits, ${year(obit.firstCommit)} to ${year(obit.lastCommit)}.</p>
+    <section>
+      <h3>Last words</h3>
+      ${obit.lastSubjects.map((s) => `<p class="quote">"${esc(clip(s, 120))}"</p>`).join("")}
+    </section>
+    <section>
+      <h3>Favourite haunts</h3>
+      ${obit.favoriteFiles.map((p) => `<div class="spirit btn" data-pick="${esc(p)}"><span class="n">${esc(p)}</span></div>`).join("")}
+    </section>
+    ${soleNote}
+    ${whoNote}`;
+}
+
 function departedHtml() {
-  const r = state.report!;
-  const gh = state.ghost ? lastWords(state.commits, state.ghost) : undefined;
-  const list = r.ghosts.slice(0, 40).map((g) => `<div class="spirit btn gone" data-ghost="${esc(g.name)}"><span class="n">${esc(g.name)}</span><span class="s">${g.commits} commits · ${year(g.lastCommit)}</span></div>`).join("");
+  if (state.obituaryAuthor) return obituaryHtml(state.obituaryAuthor);
+
+  const r = state.viewReport!;
+  const gh = state.ghost ? lastWords(state.viewCommits, state.ghost) : undefined;
+  const list = r.ghosts.slice(0, 40).map((g) => `<div class="spirit btn gone" data-obit="${esc(g.name)}"><span class="n">${esc(g.name)}</span><span class="s">${g.commits} commits · ${year(g.lastCommit)}</span></div>`).join("");
   const card = gh ? `<section style="margin-top:0;padding-bottom:18px;border-bottom:1px solid var(--line)">
       <p class="eyebrow">Last words</p>
       <p class="verdict">${esc(gh.author)}<br/><em>${gh.commits} commits, ${year(gh.first.date)} to ${year(gh.last.date)}</em></p>
-      ${gh.lastSubjects.map((s) => `<p class="quote">“${esc(clip(s, 120))}”</p>`).join("")}
+      ${gh.lastSubjects.map((s) => `<p class="quote">"${esc(clip(s, 120))}"</p>`).join("")}
       <h3 style="margin-top:16px">Favourite haunts</h3>
       ${gh.favoriteFiles.map((p) => `<div class="spirit btn" data-pick="${esc(p)}"><span class="n">${esc(p)}</span></div>`).join("")}
     </section>` : "";
@@ -391,16 +579,29 @@ function departedHtml() {
 
 function wirePane(pane: HTMLElement) {
   pane.querySelectorAll<HTMLElement>("[data-pick]").forEach((el) => el.addEventListener("click", () => select({ kind: "file", path: el.dataset.pick! })));
-  pane.querySelectorAll<HTMLElement>("[data-ghost]").forEach((el) => el.addEventListener("click", () => { state.ghost = el.dataset.ghost!; state.tab = "departed"; renderBoard(); }));
+  // data-ghost keeps the old last-words card behaviour (clicking in the lastWords card)
+  pane.querySelectorAll<HTMLElement>("[data-ghost]").forEach((el) => el.addEventListener("click", () => { state.ghost = el.dataset.ghost!; state.tab = "departed"; state.obituaryAuthor = ""; renderBoard(); }));
+  // data-obit opens the full obituary pane
+  pane.querySelectorAll<HTMLElement>("[data-obit]").forEach((el) => el.addEventListener("click", () => { state.obituaryAuthor = el.dataset.obit!; state.tab = "departed"; renderBoard(); }));
+  // back button in obituary
+  pane.querySelectorAll<HTMLElement>("[data-obit-back]").forEach((el) => el.addEventListener("click", () => { state.obituaryAuthor = ""; renderBoard(); }));
   pane.querySelectorAll<HTMLElement>("[data-resurrect]").forEach((el) => el.addEventListener("click", () => resurrect(el.dataset.resurrect!)));
   pane.querySelectorAll<HTMLElement>("[data-copy]").forEach((el) => el.addEventListener("click", async () => {
     await navigator.clipboard?.writeText(el.dataset.copy!);
     const t = el.textContent; el.textContent = "Copied"; setTimeout(() => (el.textContent = t), 1200);
   }));
+  // Export HAUNTED.md
+  pane.querySelector("#export-haunted")?.addEventListener("click", () => {
+    const md = hauntedReport(state.viewCommits);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+    a.download = "HAUNTED.md";
+    a.click();
+  });
 }
 
 function resurrect(prefix: string) {
-  const b = resurrectBundle(state.commits, prefix);
+  const b = resurrectBundle(state.viewCommits, prefix);
   if (!b) return;
   const safe = prefix.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "module";
   const tabs = [
@@ -447,7 +648,7 @@ function wireSearch() {
   const pick = (p: string) => { q.value = ""; items = []; draw(); select({ kind: "file", path: p }); };
   q.addEventListener("input", () => {
     const v = q.value.trim().toLowerCase();
-    items = v && state.report ? state.report.files.filter((f) => f.path.toLowerCase().includes(v)).sort((a, b) => a.path.length - b.path.length).slice(0, 8).map((f) => f.path) : [];
+    items = v && state.viewReport ? state.viewReport.files.filter((f) => f.path.toLowerCase().includes(v)).sort((a, b) => a.path.length - b.path.length).slice(0, 8).map((f) => f.path) : [];
     at = 0; draw();
   });
   q.addEventListener("keydown", (e) => {

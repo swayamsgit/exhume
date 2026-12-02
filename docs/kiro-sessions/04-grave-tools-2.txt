@@ -1,0 +1,39 @@
+[tool] Creating task list: Implement tasks 6, 7, 8 of grave-tools spec in web/src/ma...
+[tool] status: Completed
+[tool] Reading tasks.md:1, requirements.md:1, design.md:1, design-language.md:1
+[tool] status: Completed
+[tool] Reading main.ts:1, style.css:1
+[tool] status: Completed
+[tool] Completing #1, #2
+[tool] status: Completed
+[tool] Reading index.ts:1, grave.ts:1
+[tool] status: Completed
+[tool] Completing #3
+[tool] status: Completed
+Now I have everything I need. Let me implement all three tasks at once.
+[tool] Creating main.ts
+[tool] status: Completed
+Now add the CSS for the new elements:
+[tool] Editing style.css
+[tool] status: Completed
+[tool] Completing #4, #5, #6, #7
+[tool] status: Completed
+Now run the type checker:
+[tool] Running: cd /home/sandbox/exhume && npx tsc --noEmit -p web 2>&1
+[tool] status: Completed
+Clean. Now build:
+[tool] Running: cd /home/sandbox/exhume/web && npx vite build 2>&1
+[tool] status: Completed
+Both pass. Now tick the tasks in tasks.md:
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #8, #9
+[tool] status: Completed
+All done. Here's what was implemented:
+---
+**Task 6 — Curse tab**
+A third tab labelled "Curse" calls `curseList(state.viewCommits, 15)` and renders each entry as a row with the file path, its haunting badge, an amber score bar scaled to the top score, the numeric score, and a one-line reason. Clicking any row calls `select()` to highlight that file on the map and open its dossier. An "Export HAUNTED.md" button at the bottom calls `hauntedReport(state.viewCommits)` and triggers a browser download. `?tab=curse` deep-links directly to this tab.
+**Task 7 — Obituary pane**
+The departed list now uses a `data-obit` attribute instead of `data-ghost` for author rows. Clicking an author sets `state.obituaryAuthor` and re-renders `departedHtml()`, which routes to `obituaryHtml()`. That pane shows first/last commit dates, commit count, days silent, last commit subjects as quotes, favourite files, solely-owned files (clickable, to select on map), and a "who to ask now" note if any living contributor covers a solely-owned file. A `← All departed` back button clears `state.obituaryAuthor` and returns to the list.
+**Task 8 — Timeline scrubber**
+A `<input type="range">` row sits between the strip and the canvas, flanked by the first and last commit year. Moving it debounces at 120 ms, then slices `state.commits` up to that index, calls `buildReport()` on the slice, and updates `state.viewCommits`, `state.viewReport`, `state.viewRows` — which all rendering functions now read from. The strip commit count shows "N of total" when filtered. The URL gains or loses `?at=YYYY-MM-DD` on each scrub. On repo switch `state.timelineIdx` resets to 0 (showing all). `?at=YYYY-MM-DD` on load finds the last commit on or before that date and positions the scrubber there.
