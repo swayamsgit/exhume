@@ -1,10 +1,6 @@
 @import "@fontsource-variable/fraunces";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
-@import "@fontsource/im-fell-english/400.css";
-@import "@fontsource/im-fell-english/400-italic.css";
-@import "@fontsource/im-fell-english-sc/400.css";
-@import "@fontsource/special-elite/400.css";
 @import "@fontsource/share-tech-mono/400.css";
 
 :root {
@@ -154,86 +150,7 @@ a:hover { border-bottom-color: var(--brass); }
 .themes button[aria-pressed="true"] { color: var(--brass); border-color: var(--brass); }
 .fx { position: absolute; inset: 0; pointer-events: none; display: none; }
 
-/* ---------- A · LANTERN: candlelit crypt, you only see what the light touches ---------- */
-[data-theme="lantern"] {
-  --ink: #060c09; --ink-2: #0a140f; --ink-3: #0f1c15; --line: #1d2d23;
-  --bone: #eadfc0; --bone-dim: #a8a083; --bone-faint: #6a6a55;
-  --brass: #e0a64a; --rust: #c2402f;
-  --display: "IM Fell English", Georgia, serif; --serif: "IM Fell English", Georgia, serif;
-  --cell-stroke: #060c09; --dead: #35463a; --brassline: #6b5122; --label-dark: #120d05; --label-light: #f1e6c8;
-  --ramp: linear-gradient(90deg, #f0d79c, #c19a55, #7c5a34, #3a3326, #121c15);
-  --btn-text: #120d05;
-}
-[data-theme="lantern"] body { background: radial-gradient(ellipse at 30% 10%, #0d1b13 0, #060c09 60%); }
-[data-theme="lantern"] .mark { font-style: italic; font-size: 30px; font-variation-settings: normal; }
-[data-theme="lantern"] .verdict { font-size: 23px; }
-[data-theme="lantern"] .quote { font-style: italic; }
-[data-theme="lantern"] .fx.lantern { display: block; z-index: 3; background: radial-gradient(circle 230px at var(--mx, 50%) var(--my, 40%), rgba(255,200,120,.10) 0, rgba(0,0,0,.0) 40%, rgba(3,7,5,.80) 100%); transition: background .05s; }
-[data-theme="lantern"] .cell.haunted { animation: flicker 2.6s steps(1) infinite; }
-@keyframes flicker { 0%,100% { stroke: var(--rust); stroke-width: 2; } 37% { stroke: var(--cell-stroke); } 41% { stroke: var(--rust); } 70% { stroke: var(--cell-stroke); } 73% { stroke: var(--rust); } }
-
-/* ---------- B · LEDGER: a coroner's register, paper, ink, rubber stamps ---------- */
-[data-theme="ledger"] {
-  --ink: #d8ccae; --ink-2: #e3d8bc; --ink-3: #cbbf9f; --line: #a99c7c;
-  --bone: #1a1511; --bone-dim: #4a3f31; --bone-faint: #7a6c56;
-  --brass: #8e1b12; --rust: #8e1b12;
-  --display: "IM Fell English SC", "IM Fell English", Georgia, serif; --serif: "IM Fell English", Georgia, serif;
-  --cell-stroke: #d8ccae; --dead: #8a7c62; --brassline: #8e1b12; --label-dark: #1a1511; --label-light: #efe6cd;
-  --ramp: linear-gradient(90deg, #efe6cd, #b9a883, #7b6a4c, #3b3024, #15100c);
-  --btn-text: #efe6cd;
-}
-[data-theme="ledger"] body { font-family: "Special Elite", ui-monospace, monospace; background: #d8ccae; }
-[data-theme="ledger"] .mark { letter-spacing: .12em; text-transform: uppercase; font-size: 24px; }
-[data-theme="ledger"] .mark i { font-family: "Special Elite", monospace; }
-[data-theme="ledger"] .bar { border-bottom: 3px double var(--bone); }
-[data-theme="ledger"] .board { background: #e3d8bc; border-left: 3px double var(--bone); }
-[data-theme="ledger"] .crypt button[aria-current="true"] { background: var(--bone); color: #efe6cd; }
-[data-theme="ledger"] .search input { background: #efe6cd; color: var(--bone); border-color: var(--bone-dim); }
-[data-theme="ledger"] .search ul { background: #efe6cd; }
-[data-theme="ledger"] .tip { background: #efe6cd; border-color: var(--bone); }
-[data-theme="ledger"] .verdict { font-size: 22px; }
-[data-theme="ledger"] .verdict em { color: var(--rust); }
-[data-theme="ledger"] .badge { transform: rotate(-4deg); border-width: 2px; font-family: "Special Elite", monospace; padding: 2px 10px; opacity: .9; }
-[data-theme="ledger"] .badge.dead { border-style: solid; }
-[data-theme="ledger"] .cell { stroke-width: 1.5; }
-[data-theme="ledger"] .cell.dead { stroke: var(--dead); }
-[data-theme="ledger"] .cell.haunted { animation: none; stroke: var(--rust); stroke-width: 2.5; }
-[data-theme="ledger"] .cell-label { font-family: "Special Elite", monospace; }
-[data-theme="ledger"] .dirbox { stroke: #a99c7c; }
-[data-theme="ledger"] .sheet { background: #e3d8bc; border: 3px double var(--bone); }
-[data-theme="ledger"] .sheet pre { color: var(--bone); }
-[data-theme="ledger"] .veil { background: rgba(30,22,12,.7); }
-[data-theme="ledger"] .themes button { background: #efe6cd; }
-[data-theme="ledger"] .fx.paper { display: block; z-index: 60; mix-blend-mode: multiply; opacity: .55;
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(60,35,10,.55) 100%), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='7'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .12  0 0 0 .55 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>"); position: fixed; }
-[data-theme="ledger"] .spirit.gone .s::after { content: " ✝"; }
-
-/* ---------- C · PHOSPHOR: a haunted terminal, the machine remembers ---------- */
-[data-theme="phosphor"] {
-  --ink: #020706; --ink-2: #04100c; --ink-3: #07201a; --line: #0f3a2c;
-  --bone: #9dffc8; --bone-dim: #4fbf8a; --bone-faint: #2c7a5a;
-  --brass: #e9fff3; --rust: #ff4d6d;
-  --display: "Share Tech Mono", ui-monospace, monospace; --serif: "Share Tech Mono", ui-monospace, monospace;
-  --cell-stroke: #020706; --dead: #1b5a44; --brassline: #1f7a58; --label-dark: #02130d; --label-light: #9dffc8;
-  --ramp: linear-gradient(90deg, #b6ffd9, #4fe39c, #1f9467, #0c4a36, #04150f);
-  --btn-text: #02130d;
-}
-[data-theme="phosphor"] body { font-family: "Share Tech Mono", ui-monospace, monospace; font-size: 14px; text-shadow: 0 0 6px rgba(80,255,170,.35); }
-[data-theme="phosphor"] .mark { font-size: 26px; letter-spacing: .18em; text-transform: uppercase; text-shadow: 0 0 10px rgba(120,255,190,.7); }
-[data-theme="phosphor"] .mark::before { content: "> "; color: var(--bone-dim); }
-[data-theme="phosphor"] .verdict { font-size: 19px; line-height: 1.35; }
-[data-theme="phosphor"] .verdict em { color: #eafff4; text-shadow: 0 0 10px rgba(180,255,220,.9); font-style: normal; border-bottom: 1px dashed var(--bone-dim); }
-[data-theme="phosphor"] .quote { font-style: normal; color: var(--bone); }
-[data-theme="phosphor"] .quote::before { content: "$ "; color: var(--bone-faint); }
-[data-theme="phosphor"] .cell.haunted { animation: glitch 2.2s steps(1) infinite; }
-@keyframes glitch { 0%,100% { stroke: var(--rust); stroke-width: 2; transform: translateX(0); } 48% { transform: translateX(0); } 50% { transform: translateX(-1.5px); stroke: #9dffc8; } 52% { transform: translateX(1px); stroke: var(--rust); } 54% { transform: translateX(0); } }
-[data-theme="phosphor"] .tabs button[aria-selected="true"] { text-shadow: 0 0 8px rgba(157,255,200,.8); }
-[data-theme="phosphor"] .btn1 { box-shadow: 0 0 14px rgba(120,255,190,.35); }
-[data-theme="phosphor"] .fx.crt { display: block; position: fixed; z-index: 70;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0, rgba(0,0,0,.28) 1px, transparent 1px, transparent 3px), radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.65) 100%); animation: hum 7s linear infinite; }
-@keyframes hum { 0%,100% { opacity: .9; } 50% { opacity: 1; } 92% { opacity: .75; } 93% { opacity: 1; } }
-
-/* ---------- D · THERMAL: the ghost hunter's heat camera. Fresh code is hot, forgotten code runs cold ---------- */
+/* ---------- THERMAL: the ghost hunter's heat camera. Fresh code is hot, forgotten code runs cold ---------- */
 [data-theme="thermal"] {
   --ink: #07041c; --ink-2: #0d0830; --ink-3: #150c45; --line: #2a1a6e;
   --bone: #ffe9b8; --bone-dim: #d08ab4; --bone-faint: #7a54a8;
@@ -263,54 +180,3 @@ a:hover { border-bottom-color: var(--brass); }
 [data-theme="thermal"] .fx.crt { display: block; position: fixed; z-index: 61; mix-blend-mode: screen; opacity: .10; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); animation: shimmer .5s steps(3) infinite; }
 @keyframes shimmer { 0% { background-position: 0 0; } 33% { background-position: 40px 20px; } 66% { background-position: 10px 60px; } 100% { background-position: 0 0; } }
 
-/* ---------- E · X-RAY: the repository as a radiograph on a light box ---------- */
-[data-theme="xray"] {
-  --ink: #02060b; --ink-2: #06101a; --ink-3: #0a1a2a; --line: #16324a;
-  --bone: #dff2ff; --bone-dim: #86b4d4; --bone-faint: #46718f;
-  --brass: #ffffff; --rust: #ff6b57;
-  --display: "IBM Plex Mono", ui-monospace, monospace; --serif: "IBM Plex Mono", ui-monospace, monospace;
-  --cell-stroke: #02060b; --dead: #1f4260; --brassline: #2f6a96; --label-dark: #02111c; --label-light: #cfe9fb;
-  --ramp: linear-gradient(90deg, #f1faff, #9fd2f0, #4f86ad, #1f4260, #0b1826);
-  --btn-text: #02111c;
-}
-[data-theme="xray"] body { background: #02060b; font-size: 12.5px; }
-[data-theme="xray"] .mark { font-size: 24px; letter-spacing: .3em; text-transform: uppercase; font-weight: 500; text-shadow: 0 0 18px rgba(160,215,255,.8); }
-[data-theme="xray"] .mark i { font-style: normal; }
-[data-theme="xray"] .verdict { font-size: 20px; font-weight: 500; }
-[data-theme="xray"] .verdict em { color: #fff; font-style: normal; text-shadow: 0 0 14px rgba(190,230,255,.9); }
-[data-theme="xray"] .quote { font-style: normal; }
-[data-theme="xray"] .cell { stroke: #02060b; stroke-width: 2; filter: drop-shadow(0 0 3px rgba(150,210,255,.45)); }
-[data-theme="xray"] .cell.dead { filter: none; stroke: #2f6a96; stroke-dasharray: 1 5; stroke-linecap: round; }
-[data-theme="xray"] .cell.haunted { animation: fracture 3.2s steps(1) infinite; }
-@keyframes fracture { 0%,100% { stroke: #ff6b57; stroke-width: 2.5; filter: drop-shadow(0 0 8px #ff6b57); } 60% { stroke: #02060b; stroke-width: 2; filter: drop-shadow(0 0 3px rgba(150,210,255,.45)); } }
-[data-theme="xray"] .fx.paper { display: block; z-index: 60; position: fixed; box-shadow: inset 0 0 0 14px #0c1822, inset 0 0 0 15px #3b6b8c, inset 0 0 120px rgba(120,190,240,.18); }
-[data-theme="xray"] .fx.crt { display: block; position: fixed; z-index: 61; mix-blend-mode: screen; opacity: .13; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
-
-/* ---------- F · SPECIMEN: suspended in formalin, tagged by a museum ---------- */
-[data-theme="specimen"] {
-  --ink: #150a03; --ink-2: #26130a; --ink-3: #351d0e; --line: #6a4018;
-  --bone: #fbe8b8; --bone-dim: #d3a964; --bone-faint: #96703a;
-  --brass: #ffd27a; --rust: #e0552b;
-  --display: "IM Fell English", Georgia, serif; --serif: "IM Fell English", Georgia, serif;
-  --cell-stroke: #2a1507; --dead: #7a5326; --brassline: #8a5a1e; --label-dark: #2a1507; --label-light: #fbe8b8;
-  --ramp: linear-gradient(90deg, #f8e6b4, #dca445, #9a5420, #552a12, #22110a);
-  --btn-text: #2a1507;
-}
-[data-theme="specimen"] body { background: radial-gradient(ellipse at 50% 0%, #7a4a14 0, #3a1f0a 45%, #150a03 100%); font-size: 13px; }
-[data-theme="specimen"] .mark { font-style: italic; font-size: 32px; letter-spacing: .02em; text-shadow: 0 0 22px rgba(255,170,60,.55); }
-[data-theme="specimen"] .verdict { font-size: 23px; }
-[data-theme="specimen"] .verdict em { color: #ffd27a; }
-[data-theme="specimen"] .quote { font-style: italic; }
-[data-theme="specimen"] .cell { rx: 9px; stroke-width: 2; stroke: rgba(255,214,140,.35); filter: drop-shadow(0 4px 6px rgba(0,0,0,.55)); }
-[data-theme="specimen"] .cell.dead { stroke: #b88a46; stroke-dasharray: 1 6; stroke-linecap: round; filter: none; }
-[data-theme="specimen"] .cell.haunted { animation: sway 5s ease-in-out infinite; stroke: #e0552b; stroke-width: 2.5; }
-@keyframes sway { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-[data-theme="specimen"] .cell-label { font-family: "IM Fell English", Georgia, serif; font-style: italic; font-size: 11px; }
-[data-theme="specimen"] .fx.paper { display: block; z-index: 60; position: fixed; box-shadow: inset 0 0 160px 30px rgba(10,4,0,.85), inset 0 0 0 10px rgba(255,200,110,.08); }
-[data-theme="specimen"] .fx.crt { display: block; position: fixed; z-index: 61; opacity: .55;
-  background:
-    radial-gradient(circle 5px at 12% 90%, rgba(255,230,170,.5) 0, transparent 100%), radial-gradient(circle 3px at 28% 70%, rgba(255,230,170,.45) 0, transparent 100%),
-    radial-gradient(circle 7px at 47% 85%, rgba(255,230,170,.4) 0, transparent 100%), radial-gradient(circle 4px at 63% 60%, rgba(255,230,170,.5) 0, transparent 100%),
-    radial-gradient(circle 6px at 81% 80%, rgba(255,230,170,.45) 0, transparent 100%), radial-gradient(circle 3px at 92% 55%, rgba(255,230,170,.5) 0, transparent 100%);
-  background-repeat: no-repeat; animation: rise 14s linear infinite; }
-@keyframes rise { 0% { transform: translateY(40px); } 100% { transform: translateY(-420px); } }
