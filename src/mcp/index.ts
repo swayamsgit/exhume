@@ -12,6 +12,7 @@ import {
   whyExists,
 } from "../core/index.js";
 import { curseList, obituary, whoToAsk, hauntedReport } from "../core/grave.js";
+import { compareRepos } from "../core/share.js";
 import { loadCommits } from "./repo.js";
 
 const server = new McpServer({ name: "exhume", version: "0.1.0" });
@@ -208,6 +209,47 @@ server.tool(
     try {
       const { commits } = await loadCommits(repo);
       return text(hauntedReport(commits));
+    } catch (e) { return fail(e); }
+  },
+);
+
+server.tool(
+  "compare_repos",
+  "Compare two repos side by side: commits, files, haunted share, average decay, departed authors, bus-factor-one share, and each repo's top three cursed files.",
+  {
+    repoA: z.string().describe("Path to the first local git repo."),
+    repoB: z.string().describe("Path to the second local git repo."),
+  },
+  async ({ repoA, repoB }) => {
+    try {
+      const [{ commits: commitsA }, { commits: commitsB }] = await Promise.all([
+        loadCommits(repoA),
+        loadCommits(repoB),
+      ]);
+      const result = compareRepos(commitsA, commitsB);
+      const pct = (n: number) => `${(n * 100).toFixed(1)} %`;
+      const topCursed = (entries: typeof result.a.topCursed) =>
+        entries.length
+          ? entries.map((e) => `  [${e.score}] ${e.path} – ${e.reason}`).join("\n")
+          : "  (none)";
+      const lines = [
+        `Verdict: ${result.verdict}`,
+        "",
+        `              Repo A        Repo B`,
+        `commits       ${String(result.a.commits).padEnd(14)}${result.b.commits}`,
+        `files         ${String(result.a.files).padEnd(14)}${result.b.files}`,
+        `haunted       ${pct(result.a.hauntedShare).padEnd(14)}${pct(result.b.hauntedShare)}`,
+        `avg decay     ${result.a.avgDecay.toFixed(3).padEnd(14)}${result.b.avgDecay.toFixed(3)}`,
+        `departed      ${String(result.a.departed).padEnd(14)}${result.b.departed}`,
+        `bus-factor-1  ${pct(result.a.busFactorOneShare).padEnd(14)}${pct(result.b.busFactorOneShare)}`,
+        "",
+        "Top cursed (A):",
+        topCursed(result.a.topCursed),
+        "",
+        "Top cursed (B):",
+        topCursed(result.b.topCursed),
+      ];
+      return text(lines.join("\n"));
     } catch (e) { return fail(e); }
   },
 );
