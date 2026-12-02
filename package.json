@@ -1,6 +1,6 @@
 {
   "name": "exhume",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dig up the ghosts of any codebase. An MCP server and spirit-board viewer that turns git history into context for Kiro.",
   "license": "MIT",
   "type": "module",
