@@ -7,3 +7,4 @@ export * from "./github.js";
 export * from "./grave.js";
 export * from "./share.js";
 export * from "./product.js";
+export * from "./pr.js";

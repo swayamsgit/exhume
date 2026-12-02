@@ -1,0 +1,25 @@
+name: "Exhume PR history check"
+description: "Comments on a PR listing every changed file that is haunted or restless, with curse score, decay, bus factor, and who to ask."
+author: "swayamsgit"
+
+branding:
+  icon: "book-open"
+  color: "purple"
+
+inputs:
+  github-token:
+    description: "GitHub token with pull-requests: write and contents: read permissions."
+    required: false
+    default: ${{ github.token }}
+  fail-on-curse:
+    description: "Fail the check when any changed file scores at or above this threshold (0–100). Leave blank to never fail."
+    required: false
+    default: ""
+  max-files:
+    description: "Maximum number of troubled files to list in the comment. Files beyond this are summarised."
+    required: false
+    default: "15"
+
+runs:
+  using: "node20"
+  main: "dist/index.cjs"
