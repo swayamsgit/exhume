@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "exhume": {
+      "command": "npx",
+      "args": ["-y", "tsx", "src/mcp/index.ts"],
+      "env": { "EXHUME_REPO": "." },
+      "disabled": false,
+      "autoApprove": ["ghosts", "why_exists", "hotspots", "bus_factor", "time_travel", "last_words"]
+    }
+  }
+}
