@@ -66,7 +66,7 @@ Then ask Kiro: *"Why does `src/billing/retry.ts` exist, and is it safe to delete
 | `last_words_wall` | Final commit messages from every departed contributor, ordered most recent departure first |
 | `if_leaves` | Files that would become orphaned or drop to bus factor 1 if a given author left |
 | `haunting_series` | Trend data: haunted share, departed count, bus-factor-one share at evenly spaced points across the repo's life |
-| `seance` | Ask a plain-English question; a deterministic router answers from git history with no LLM or network call |
+| `seance` | Ask a plain-English question; a deterministic router answers from git history with no LLM or network call. Optional BYO tier: set `EXHUME_GEMINI_API_KEY` (free key from Google AI Studio) and Gemini answers instead, grounded in a digest of the repo's history; any failure falls back to the deterministic router |
 | `write_spec` | Write a resurrect bundle into `.kiro/specs/<slug>/` under the local repo (requires approval) |
 
 ## GitHub Action: curse check on every PR

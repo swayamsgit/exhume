@@ -24,6 +24,7 @@ import {
   resurrectIssueUrl,
 } from "../core/product.js";
 import { loadCommits } from "./repo.js";
+import { answerSeance, DEFAULT_GEMINI_MODEL } from "./gemini.js";
 
 const server = new McpServer({ name: "exhume", version: "0.1.0" });
 const repoArg = z.string().optional().describe("Path to a local git repo. Defaults to EXHUME_REPO or the working directory.");
@@ -337,7 +338,7 @@ server.tool(
 
 server.tool(
   "seance",
-  "Ask a plain-English question about the repo. A deterministic router (no LLM) recognises: why a file exists, who owns a file, what is cursed, who left, what happens if an author leaves, last words, bus factor.",
+  "Ask a plain-English question about the repo. A deterministic router (no LLM) recognises: why a file exists, who owns a file, what is cursed, who left, what happens if an author leaves, last words, bus factor. Optional BYO tier: set EXHUME_GEMINI_API_KEY (and optionally EXHUME_GEMINI_MODEL) in the server environment and the question is answered by Gemini grounded in a digest of the repo's history; any failure falls back to the deterministic router.",
   {
     repo: repoArg,
     question: z.string().describe("Plain-English question about the repo's history."),
@@ -345,11 +346,18 @@ server.tool(
   async ({ repo, question }) => {
     try {
       const { commits } = await loadCommits(repo);
-      const result = seance(commits, question);
+      const result = await answerSeance(commits, question, {
+        apiKey: process.env.EXHUME_GEMINI_API_KEY,
+        model: process.env.EXHUME_GEMINI_MODEL,
+      });
       const citationLine = result.citations.length
         ? `\nCitations: ${result.citations.slice(0, 10).join(", ")}`
         : "";
-      return text(`[${result.intent}]\n${result.answer}${citationLine}`);
+      const noteLine = result.note ? `\nNote: ${result.note}` : "";
+      const header = result.tier === "gemini"
+        ? `[seance:gemini/${process.env.EXHUME_GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL}]`
+        : `[seance:deterministic/${result.intent}]`;
+      return text(`${header}\n${result.answer}${noteLine}${citationLine}`);
     } catch (e) { return fail(e); }
   },
 );
