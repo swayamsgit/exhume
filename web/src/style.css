@@ -26,7 +26,7 @@ body { font-family: var(--mono); font-size: 13px; line-height: 1.5; -webkit-font
 button { font: inherit; color: inherit; cursor: pointer; }
 ::selection { background: var(--brass); color: var(--ink); }
 
-#app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+#app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); height: 100%; }
 
 /* top bar */
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
