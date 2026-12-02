@@ -9,4 +9,4 @@
 - [x] 7. Search box with keyboard control
 - [x] 8. Deep links for repo, file, folder
 - [x] 9. Escape all history text
-- [ ] 10. Mobile layout pass
+- [x] 10. Mobile layout pass

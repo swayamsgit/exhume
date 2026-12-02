@@ -131,7 +131,9 @@ a:hover { border-bottom-color: var(--brass); }
 @media (max-width: 1000px) {
   body { overflow: auto; }
   #app { height: auto; }
-  .stage { grid-template-columns: 1fr; }
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .board { border-left: 0; border-top: 1px solid var(--line); }
+  .strip { padding: 12px 16px 6px; } .canvas { margin: 0 16px; } .legend { padding: 10px 16px 16px; flex-wrap: wrap; }
   .canvas { height: 62vh; }
   .bar { flex-wrap: wrap; gap: 12px; }
   .search { margin-left: 0; width: 100%; } .search input { width: 100%; }
