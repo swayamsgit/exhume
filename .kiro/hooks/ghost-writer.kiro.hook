@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Ghost writer",
+  "description": "Draft a resurrection spec for a dead module: why it existed, what it did, and the tasks to bring it back safely.",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Use the exhume MCP server. Ask me which file or folder prefix I want to resurrect, then: 1) Call why_exists on it and read me the turning points. 2) Call resurrect_bundle for that module to see the full bundle. 3) Call write_spec with repo set to this workspace's repo path and the same module prefix to write .kiro/specs/<slug>/{requirements,design,tasks}.md. 4) Show me the written paths and a five-line summary of the tasks. Never overwrite an existing spec: if write_spec refuses, stop and tell me."
+  }
+}
