@@ -6,6 +6,7 @@ import {
   fetchGithubHistory,
   chronological,
   resurrectBundle,
+  resurrectIssueUrl,
   unpack,
   whyExists,
   curseList,
@@ -25,9 +26,11 @@ import {
 } from "../../src/core/index.js";
 import { classifyError, invalidRepoError, emptyRepoError, noHistoryError, emptySearchError, friendlyPanel, type ViewerError } from "./states.js";
 import { renderLanding } from "./landing.js";
-import { seancePaneHtml, wireSeance, type SeanceResult } from "./seance.js";
+import { seancePaneHtml, wireSeance } from "./seance.js";
+import type { SeanceResult } from "../../src/core/index.js";
 import { lastWordsTabHtml, obituariesListHtml, ifLeavesHtml, type DepartedView } from "./card.js";
 import { trendPaneHtml, wireTrend } from "./trend.js";
+import { cardStats, downloadShareCard } from "./sharecard.js";
 
 type FileRow = RepoReport["files"][number];
 interface Entry { repo: string; file: string; commits: number; files: number; first: string; last: string }
@@ -787,6 +790,7 @@ function curseHtml(): string {
       <button class="btn2" id="copy-markdown">Copy README snippet</button>
       <button class="btn2" id="export-haunted">Export HAUNTED.md</button>
       <button class="btn2" id="export-haunted-html">Download HTML report</button>
+      <button class="btn2" id="dl-card">Download share card</button>
     </div>
     <p class="meta">Download the badge, commit it as haunted-badge.svg next to your README, then paste the snippet.</p>`;
 }
@@ -1038,9 +1042,11 @@ function wirePane(pane: HTMLElement) {
     a.click();
   });
 
+  pane.querySelector("#dl-card")?.addEventListener("click", () => downloadShareCard(cardStats(state.repo, state.viewCommits)));
+
   // Export HAUNTED.html
   pane.querySelector("#export-haunted-html")?.addEventListener("click", () => {
-    const html = hauntedHtml(state.viewCommits);
+    const html = hauntedHtml(state.viewCommits, state.repo);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     a.download = "HAUNTED.html";
@@ -1079,11 +1085,12 @@ function resurrect(prefix: string) {
       <header><h2>Resurrect <span style="color:var(--brass)">${esc(prefix)}</span></h2><button class="x" aria-label="Close">×</button></header>
       <div class="tabs">${tabs.map((t, i) => `<button data-i="${i}" aria-selected="${i === cur}">${t.label}</button>`).join("")}</div>
       <pre>${esc(tabs[cur].body)}</pre>
-      <footer><button class="btn1" data-act="copy">Copy</button><button class="btn2" data-act="dl">Download</button><button class="btn2" data-act="all">Copy all four</button><span>save as ${esc(tabs[cur].dest)}</span></footer></div>`;
+      <footer><button class="btn1" data-act="copy">Copy</button><button class="btn2" data-act="dl">Download</button><button class="btn2" data-act="all">Copy all four</button>${/^[\w.-]+\/[\w.-]+$/.test(state.repo) ? '<button class="btn2" data-act="issue">Open as GitHub issue</button>' : ""}<span>save as ${esc(tabs[cur].dest)}</span></footer></div>`;
     veil.querySelector(".x")!.addEventListener("click", () => veil.remove());
     veil.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((b) => b.addEventListener("click", () => { cur = +b.dataset.i!; paint(); }));
     veil.querySelector('[data-act="copy"]')!.addEventListener("click", async (e) => { await navigator.clipboard?.writeText(tabs[cur].body); (e.target as HTMLElement).textContent = "Copied"; });
     veil.querySelector('[data-act="all"]')!.addEventListener("click", async (e) => { await navigator.clipboard?.writeText(tabs.map((t) => `<!-- ${t.dest} -->\n${t.body}`).join("\n\n")); (e.target as HTMLElement).textContent = "Copied"; });
+    veil.querySelector('[data-act="issue"]')?.addEventListener("click", () => { window.open(resurrectIssueUrl(state.repo, prefix, b), "_blank", "noopener"); });
     veil.querySelector('[data-act="dl"]')!.addEventListener("click", () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([tabs[cur].body], { type: "text/markdown" }));
