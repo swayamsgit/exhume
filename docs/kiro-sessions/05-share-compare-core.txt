@@ -1,0 +1,80 @@
+Let me start by reading all the relevant files to understand the codebase and spec.
+[tool] Reading listing share-and-compare, listing core, listing mcp
+[tool] status: Completed
+[tool] Reading requirements.md:1, design.md:1, tasks.md:1, grave.ts:1, index.ts:1, index.ts:1
+[tool] status: Completed
+[tool] Reading analysis.ts:1, types.ts:1, repo.ts:1, mcp.json:1
+[tool] status: Completed
+Now let me check the existing tests and package.json for conventions:
+[tool] Reading package.json:1, listing test, listing exhume
+[tool] status: Completed
+[tool] Reading grave.test.ts:1, tsconfig.json:1, cli.ts:1
+[tool] status: Completed
+Now I have everything I need. Let me create a task list and implement all the pieces.
+[tool] Creating task list: Implement tasks 1–3 of share-and-compare spec: src/core...
+[tool] status: Completed
+Now I'll create `src/core/share.ts`:
+[tool] Creating share.ts
+[tool] status: Completed
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Completing #1, #2
+[tool] status: Completed
+Now create the tests:
+[tool] Creating share.test.ts
+[tool] status: Completed
+[tool] Completing #3
+[tool] status: Completed
+Now add the `compare_repos` MCP tool to `src/mcp/index.ts`:
+[tool] Editing index.ts
+[tool] status: Completed
+[tool] Editing index.ts
+[tool] status: Completed
+Now add `compare_repos` to `autoApprove` in mcp.json:
+[tool] Editing mcp.json
+[tool] status: Completed
+[tool] Completing #4, #5
+[tool] status: Completed
+Now create `src/badge.ts`:
+[tool] Creating badge.ts
+[tool] status: Completed
+[tool] Editing package.json
+[tool] status: Completed
+[tool] Completing #6, #7
+[tool] status: Completed
+Now run the tests and type-check:
+[tool] Running: cd /home/sandbox/exhume && npm test 2>&1
+[tool] status: Completed
+All 79 tests pass. Now type-check:
+[tool] Running: cd /home/sandbox/exhume && npx tsc --noEmit 2>&1
+[tool] status: Completed
+Both pass clean. Now run the badge CLI:
+[tool] Running: cd /home/sandbox/exhume && npm run badge 2>&1
+[tool] status: Completed
+[tool] Running: head -5 /home/sandbox/exhume/haunted-badge.svg
+[tool] status: Completed
+[tool] Completing #8, #9
+[tool] status: Completed
+Now tick the tasks in the spec:
+[tool] Editing tasks.md
+[tool] status: Completed
+[tool] Completing #10
+[tool] status: Completed
+[tool] Goal complete
+[tool] status: Completed
+Done. Here's what was built:
+
+**`src/core/share.ts`** — pure module, no I/O:
+- `badgeSvg(report, opts?)` — two-part SVG badge with thermal colours (cool blue-grey at <20 % haunted, amber at 20–49 %, deep crimson at ≥50 %). All text from the report is HTML-escaped before touching the SVG.
+- `badgeMarkdown(url, report, label?)` — Markdown image snippet.
+- `compareRepos(aCommits, bCommits, now?)` — returns `RepoStats` for each side (commits, files, hauntedShare, avgDecay, departed, busFactorOneShare, top 3 cursed) plus a `verdict` sentence. Both sides are scored at the same reference date so the comparison is fair across repos with different cadences.
+
+**`test/share.test.ts`** — 28 tests (vitest + fast-check):
+- Badge: well-formed SVG, escaping, thermal colour thresholds, positive width, property tests for escaping and width across arbitrary inputs.
+- Compare: stat ranges in [0,1], antisymmetry on commit counts, self-comparison identity (equal sides, "equally haunted" verdict), property tests for hauntedShare bounds and self-comparison over arbitrary commit histories.
+
+**`src/mcp/index.ts`** — `compare_repos` tool taking two repo paths, running `loadCommits` in parallel, rendering a formatted table.
+
+**`src/badge.ts`** + `"badge"` script — writes `haunted-badge.svg` to the repo root and prints the Markdown snippet to stdout.
+
+Badge output on this repo: `haunted: 63 files / 0 departed` (all authors still active → cool blue-grey).
