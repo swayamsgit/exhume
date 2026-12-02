@@ -12,6 +12,7 @@
     "test": "vitest run",
     "mcp": "node dist/mcp/index.js",
     "report": "tsx src/cli.ts",
+    "badge": "tsx src/badge.ts",
     "snapshot": "tsx scripts/snapshot.ts",
     "web:dev": "vite web",
     "web:build": "vite build web"
