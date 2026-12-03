@@ -5,6 +5,7 @@
 [![npm](https://img.shields.io/npm/v/exhume)](https://www.npmjs.com/package/exhume)
 [![license](https://img.shields.io/npm/l/exhume)](https://github.com/swayamsgit/exhume/blob/main/LICENSE)
 [![live viewer](https://img.shields.io/badge/spirit%20board-live-c9a45c)](https://swayamsgit.github.io/exhume/)
+![haunted: 136 files / 0 departed](haunted-badge.svg)
 
 Exhume reads a repo's git history and answers the question nobody can answer once the author has left: *why is this here?*
 
@@ -65,13 +66,13 @@ Then ask Kiro: *"Why does `src/billing/retry.ts` exist, and is it safe to delete
 | `compare_repos` | Two repos side by side: commits, haunted share, decay, departed authors, bus factor, top cursed files |
 | `last_words_wall` | Final commit messages from every departed contributor, ordered most recent departure first |
 | `if_leaves` | Files that would become orphaned or drop to bus factor 1 if a given author left |
-| `haunting_series` | Trend data: haunted share, departed count, bus-factor-one share at evenly spaced points across the repo's life |
+| `haunting_series` | Trend data: haunted share, departed count, bus-factor-one share at evenly spaced points across the repo's life, plus a straight-line forecast of where the haunting is heading |
 | `seance` | Ask a plain-English question; a deterministic router answers from git history with no LLM or network call. Optional BYO tier: set `EXHUME_GEMINI_API_KEY` (free key from Google AI Studio) and Gemini answers instead, grounded in a digest of the repo's history; any failure falls back to the deterministic router |
 | `write_spec` | Write a resurrect bundle into `.kiro/specs/<slug>/` under the local repo (requires approval) |
 
 ## GitHub Action: curse check on every PR
 
-Exhume ships as a GitHub Action that comments on each pull request listing every changed file that is haunted or restless: curse score, decay, bus factor and who to ask. Live example: [PR #1 in this repo](https://github.com/swayamsgit/exhume/pull/1).
+Exhume ships as a GitHub Action that comments on each pull request listing every changed file that is haunted or restless: curse score, decay, bus factor and who to ask. Live example: [PR #1 in this repo](https://github.com/swayamsgit/exhume/pull/1). This repo runs the action on its own PRs with `fail-on-curse: "80"`, and a second workflow regenerates the haunted badge at the top of this README on every push, so the count is always current.
 
 ```yaml
 name: Exhume PR check
@@ -110,6 +111,8 @@ npx -y -p exhume exhume-badge <path>           # writes haunted-badge.svg for yo
 - **Share card** downloads a 1200x630 PNG of a file's dossier, ready to post.
 - **Open as GitHub issue** turns a resurrection plan into a prefilled issue on the repo.
 - **Compare** tab puts two repos side by side, from the crypt or any `owner/repo`.
+- **Haunt forecast**: the Trend tab projects the haunting a quarter of the repo's life into the future and dates the day half of it is haunted. Deterministic; a straight-line fit over the recent half of the series.
+- **Graveyard** tab scans a GitHub user or org and ranks their repos by how deep the grave is (silence plus how few people carry the repo), in two light requests per repo. Click one to exhume it fully.
 - **Badge**: commit `haunted-badge.svg` next to your README and paste the snippet.
 
 ## Run it from source

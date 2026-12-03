@@ -4,4 +4,3 @@ web/dist
 .DS_Store
 *.log
 .env
-haunted-badge.svg

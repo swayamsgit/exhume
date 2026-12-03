@@ -226,6 +226,85 @@ export function hauntingSeries(
   return result;
 }
 
+
+// ---------------------------------------------------------------------------
+// 3b. hauntForecast
+// ---------------------------------------------------------------------------
+
+export interface HauntForecast {
+  /** Projected points beyond the last sample. Dates are in the future. */
+  points: HauntingPoint[];
+  /** ISO date when the haunted share is projected to reach 0.5, if the trend crosses it within five years. */
+  halfHauntedAt?: string;
+  /** Direction of the haunted-share trend over the recent half of the series. */
+  trend: "rising" | "falling" | "steady";
+}
+
+const MS_DAY = 86_400_000;
+
+/** Least-squares slope of ys against xs (both same length). Returns 0 for flat input. */
+function slope(xs: number[], ys: number[]): number {
+  const n = xs.length;
+  if (n < 2) return 0;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0, den = 0;
+  for (let i = 0; i < n; i++) {
+    num += (xs[i] - mx) * (ys[i] - my);
+    den += (xs[i] - mx) * (xs[i] - mx);
+  }
+  return den === 0 ? 0 : num / den;
+}
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/**
+ * Project where the haunting is going. Fits a line over the recent half of the
+ * series (the part that reflects how the repo is treated now) and extends it a
+ * quarter of the series' span into the future. Deterministic; no model.
+ */
+export function hauntForecast(series: HauntingPoint[], futurePoints = 4): HauntForecast | null {
+  if (series.length < 4) return null;
+
+  const half = Math.max(2, Math.ceil(series.length / 2));
+  const recent = series.slice(-half);
+  const xs = recent.map((p) => Date.parse(p.date));
+  if (xs[xs.length - 1] === xs[0]) return null;
+
+  const hauntedSlope = slope(xs, recent.map((p) => p.hauntedShare));
+  const bf1Slope = slope(xs, recent.map((p) => p.busFactorOneShare));
+  const depSlope = slope(xs, recent.map((p) => p.departedCount));
+
+  const last = series.at(-1)!;
+  const lastT = Date.parse(last.date);
+  const span = lastT - Date.parse(series[0].date);
+  const horizon = Math.max(span / 4, MS_DAY * 30);
+
+  // Anchor the projection at the last sample so the dashed line continues it.
+  const points: HauntingPoint[] = [];
+  for (let i = 1; i <= futurePoints; i++) {
+    const t = lastT + (horizon * i) / futurePoints;
+    const dt = t - lastT;
+    points.push({
+      date: new Date(t).toISOString(),
+      hauntedShare: clamp01(last.hauntedShare + hauntedSlope * dt),
+      busFactorOneShare: clamp01(last.busFactorOneShare + bf1Slope * dt),
+      departedCount: Math.max(0, Math.round(last.departedCount + depSlope * dt)),
+    });
+  }
+
+  const perYear = hauntedSlope * MS_DAY * 365;
+  const trend: HauntForecast["trend"] = Math.abs(perYear) < 0.02 ? "steady" : perYear > 0 ? "rising" : "falling";
+
+  let halfHauntedAt: string | undefined;
+  if (hauntedSlope > 0 && last.hauntedShare < 0.5) {
+    const tCross = lastT + (0.5 - last.hauntedShare) / hauntedSlope;
+    if (tCross - lastT <= MS_DAY * 365 * 5) halfHauntedAt = new Date(tCross).toISOString();
+  }
+
+  return { points, halfHauntedAt, trend };
+}
+
 // ---------------------------------------------------------------------------
 // 4. seance
 // ---------------------------------------------------------------------------

@@ -30,6 +30,7 @@ import { seancePaneHtml, wireSeance } from "./seance.js";
 import type { SeanceResult } from "../../src/core/index.js";
 import { lastWordsTabHtml, obituariesListHtml, ifLeavesHtml, type DepartedView } from "./card.js";
 import { trendPaneHtml, wireTrend } from "./trend.js";
+import { orgPaneHtml, listOwnerRepos, fetchRepoVitals, burialScore, type OrgRow } from "./org.js";
 import { cardStats, downloadShareCard } from "./sharecard.js";
 
 type FileRow = RepoReport["files"][number];
@@ -48,7 +49,7 @@ const state = {
   rows: new Map<string, FileRow>(),
   sel: null as Sel | null,
   showDead: false,
-  tab: "dossier" as "dossier" | "departed" | "curse" | "compare" | "seance" | "trend",
+  tab: "dossier" as "dossier" | "departed" | "curse" | "compare" | "seance" | "trend" | "org",
   ghost: "" as string,
   obituaryAuthor: "" as string,
   departedView: "obituaries" as DepartedView,
@@ -66,6 +67,12 @@ const state = {
   // Seance state
   seanceQuestion: "" as string,
   seanceAnswer: null as SeanceResult | null,
+  // Graveyard (org scan) state
+  orgOwner: "" as string,
+  orgRows: null as OrgRow[] | null,
+  orgLoading: false,
+  orgProgress: "" as string,
+  orgError: "" as string,
   // Error state for live-mode load
   loadError: null as ViewerError | null,
   // Retry callback for network errors
@@ -301,6 +308,7 @@ async function load(repo: string) {
   else if (tabParam === "compare") state.tab = "compare";
   else if (tabParam === "seance") state.tab = "seance";
   else if (tabParam === "trend") state.tab = "trend";
+  else if (tabParam === "org") state.tab = "org";
   else state.tab = "dossier";
 
   renderMap();
@@ -376,6 +384,7 @@ function shell() {
         <button role="tab" data-tab="seance">Seance</button>
         <button role="tab" data-tab="trend">Trend</button>
         <button role="tab" data-tab="compare">Compare</button>
+        <button role="tab" data-tab="org">Graveyard</button>
       </div>
       <div class="pane" id="pane"></div>
     </aside>
@@ -613,6 +622,15 @@ function renderBoard() {
     pane.innerHTML = departedHtml();
   } else if (state.tab === "compare") {
     pane.innerHTML = compareHtml();
+  } else if (state.tab === "org") {
+    pane.innerHTML = orgPaneHtml({
+      owner: state.orgOwner,
+      rows: state.orgRows,
+      loading: state.orgLoading,
+      progress: state.orgProgress,
+      error: state.orgError,
+      tokenSet: !!getToken(),
+    });
   } else if (state.tab === "seance") {
     const knownPaths = new Set([...state.viewRows.keys()]);
     pane.innerHTML = seancePaneHtml(
@@ -951,6 +969,63 @@ async function loadCompareRepo(repo: string) {
   renderBoard();
 }
 
+/* ── Graveyard tab: scan an owner's repos, rank by haunted share ────────── */
+
+async function loadOrg(owner: string) {
+  owner = owner.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, "");
+  if (!/^[\w.-]+$/.test(owner)) return;
+  state.orgOwner = owner;
+  state.orgRows = null;
+  state.orgError = "";
+  state.orgLoading = true;
+  state.orgProgress = "Listing repos…";
+  renderBoard();
+
+  const token = getToken();
+  const authedFetch = async (url: string): Promise<Response> => {
+    const headers: Record<string, string> = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    return fetch(url, { headers });
+  };
+
+  let repos: string[];
+  try {
+    repos = await listOwnerRepos(owner, authedFetch);
+  } catch (e) {
+    state.orgLoading = false;
+    state.orgError = e instanceof Error ? e.message : String(e);
+    renderBoard();
+    return;
+  }
+
+  const rows: OrgRow[] = [];
+  state.orgRows = rows;
+  for (let i = 0; i < repos.length; i++) {
+    const full = repos[i];
+    state.orgProgress = `Reading ${full} (${i + 1} of ${repos.length})…`;
+    renderBoard();
+    try {
+      const vitals = await fetchRepoVitals(full, authedFetch);
+      rows.push({
+        repo: full,
+        name: full.split("/")[1] ?? full,
+        ...vitals,
+        score: burialScore(vitals),
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      rows.push({ repo: full, name: full.split("/")[1] ?? full, commits: 0, lastCommit: "", contributors: 0, carriedBy: 0, score: 0, failed: msg });
+      // A fully spent rate budget fails every remaining repo too; stop the walk.
+      if ((e as { fatal?: boolean }).fatal) break;
+    }
+  }
+
+  state.orgLoading = false;
+  state.orgProgress = "";
+  renderBoard();
+}
+
+
 /* ── Departed tab with obituary pane ─────────────────────────────────────── */
 
 function obituaryHtml(author: string): string {
@@ -1003,6 +1078,12 @@ function departedHtml() {
 
 function wirePane(pane: HTMLElement) {
   pane.querySelectorAll<HTMLElement>("[data-pick]").forEach((el) => el.addEventListener("click", () => select({ kind: "file", path: el.dataset.pick! })));
+  pane.querySelectorAll<HTMLElement>("[data-raise]").forEach((el) => el.addEventListener("click", () => load(el.dataset.raise!)));
+  pane.querySelector<HTMLFormElement>("#org-form")?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const v = (pane.querySelector("#org-owner") as HTMLInputElement).value.trim();
+    if (v && !state.orgLoading) loadOrg(v);
+  });
   pane.querySelectorAll<HTMLElement>("[data-ghost]").forEach((el) => el.addEventListener("click", () => { state.ghost = el.dataset.ghost!; state.tab = "departed"; state.obituaryAuthor = ""; renderBoard(); }));
   pane.querySelectorAll<HTMLElement>("[data-obit]").forEach((el) => el.addEventListener("click", () => { state.obituaryAuthor = el.dataset.obit!; state.tab = "departed"; renderBoard(); }));
   pane.querySelectorAll<HTMLElement>("[data-obit-back]").forEach((el) => el.addEventListener("click", () => { state.obituaryAuthor = ""; renderBoard(); }));
