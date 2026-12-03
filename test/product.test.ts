@@ -5,6 +5,8 @@ import {
   lastWordsWall,
   ifLeaves,
   hauntingSeries,
+  hauntForecast,
+  type HauntingPoint,
   seance,
   hauntedHtml,
   resurrectIssueUrl,
@@ -524,5 +526,101 @@ describe("resurrectIssueUrl", () => {
         },
       ),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// hauntForecast
+// ---------------------------------------------------------------------------
+
+describe("hauntForecast", () => {
+  const point = (date: string, hauntedShare: number, busFactorOneShare = 0, departedCount = 0): HauntingPoint =>
+    ({ date, hauntedShare, busFactorOneShare, departedCount });
+
+  it("returns null for fewer than 4 points", () => {
+    expect(hauntForecast([point("2020-01-01T00:00:00Z", 0.1), point("2021-01-01T00:00:00Z", 0.2), point("2022-01-01T00:00:00Z", 0.3)])).toBeNull();
+  });
+
+  it("a rising series forecasts higher haunted shares and a crossing date", () => {
+    const series = [
+      point("2020-01-01T00:00:00Z", 0.05),
+      point("2020-07-01T00:00:00Z", 0.10),
+      point("2021-01-01T00:00:00Z", 0.15),
+      point("2021-07-01T00:00:00Z", 0.20),
+      point("2022-01-01T00:00:00Z", 0.25),
+      point("2022-07-01T00:00:00Z", 0.30),
+    ];
+    const f = hauntForecast(series)!;
+    expect(f).not.toBeNull();
+    expect(f.trend).toBe("rising");
+    expect(f.points).toHaveLength(4);
+    // Anchored at the last sample, then rising
+    expect(f.points[0].hauntedShare).toBeGreaterThanOrEqual(0.30);
+    expect(f.points[3].hauntedShare).toBeGreaterThan(f.points[0].hauntedShare);
+    // Dates are in the future of the last sample and strictly increasing
+    expect(Date.parse(f.points[0].date)).toBeGreaterThan(Date.parse(series[5].date));
+    for (let i = 1; i < f.points.length; i++) {
+      expect(Date.parse(f.points[i].date)).toBeGreaterThan(Date.parse(f.points[i - 1].date));
+    }
+    expect(f.halfHauntedAt).toBeDefined();
+    expect(Date.parse(f.halfHauntedAt!)).toBeGreaterThan(Date.parse(series[5].date));
+  });
+
+  it("a falling series has no crossing date", () => {
+    const series = [
+      point("2020-01-01T00:00:00Z", 0.40),
+      point("2020-07-01T00:00:00Z", 0.35),
+      point("2021-01-01T00:00:00Z", 0.30),
+      point("2021-07-01T00:00:00Z", 0.25),
+      point("2022-01-01T00:00:00Z", 0.20),
+      point("2022-07-01T00:00:00Z", 0.15),
+    ];
+    const f = hauntForecast(series)!;
+    expect(f.trend).toBe("falling");
+    expect(f.halfHauntedAt).toBeUndefined();
+  });
+
+  it("a flat series is steady", () => {
+    const series = [0, 1, 2, 3, 4, 5].map((i) => point(new Date(Date.parse("2020-01-01T00:00:00Z") + i * 90 * 86400000).toISOString(), 0.3));
+    const f = hauntForecast(series)!;
+    expect(f.trend).toBe("steady");
+  });
+
+  it("projections never leave [0, 1] and departed never goes negative", () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            hauntedShare: fc.double({ min: 0, max: 1, noNaN: true }),
+            busFactorOneShare: fc.double({ min: 0, max: 1, noNaN: true }),
+            departedCount: fc.nat({ max: 200 }),
+          }),
+          { minLength: 4, maxLength: 30 },
+        ),
+        (rows) => {
+          const t0 = Date.parse("2015-01-01T00:00:00Z");
+          const series: HauntingPoint[] = rows.map((r, i) => ({
+            date: new Date(t0 + i * 30 * 86400000).toISOString(),
+            ...r,
+          }));
+          const f = hauntForecast(series);
+          if (!f) return;
+          for (const p of f.points) {
+            expect(p.hauntedShare).toBeGreaterThanOrEqual(0);
+            expect(p.hauntedShare).toBeLessThanOrEqual(1);
+            expect(p.busFactorOneShare).toBeGreaterThanOrEqual(0);
+            expect(p.busFactorOneShare).toBeLessThanOrEqual(1);
+            expect(p.departedCount).toBeGreaterThanOrEqual(0);
+          }
+        },
+      ),
+    );
+  });
+
+  it("forecasts from a real synthetic history", () => {
+    const series = hauntingSeries(makeHistory(), 12);
+    const f = hauntForecast(series);
+    expect(f).not.toBeNull();
+    expect(f!.points).toHaveLength(4);
   });
 });

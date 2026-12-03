@@ -19,6 +19,7 @@ import {
   lastWordsWall,
   ifLeaves,
   hauntingSeries,
+  hauntForecast,
   seance,
   hauntedHtml,
   resurrectIssueUrl,
@@ -331,6 +332,14 @@ server.tool(
       const lines = series.map((p) =>
         `${day(p.date)}: haunted ${(p.hauntedShare * 100).toFixed(1)}%, bf-1 ${(p.busFactorOneShare * 100).toFixed(1)}%, departed ${p.departedCount}`,
       );
+      const forecast = hauntForecast(series);
+      if (forecast) {
+        lines.push("");
+        for (const p of forecast.points) {
+          lines.push(`${day(p.date)} (forecast): haunted ${(p.hauntedShare * 100).toFixed(1)}%, bf-1 ${(p.busFactorOneShare * 100).toFixed(1)}%, departed ${p.departedCount}`);
+        }
+        lines.push(`Trend: ${forecast.trend}.` + (forecast.halfHauntedAt ? ` Half the repo is projected to be haunted by ${day(forecast.halfHauntedAt)}.` : ""));
+      }
       return text(lines.join("\n"));
     } catch (e) { return fail(e); }
   },

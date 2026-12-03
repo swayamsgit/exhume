@@ -12,7 +12,7 @@
  *
  * Click a point → fires onScrub(isoDate).
  */
-import { hauntingSeries, type Commit, type HauntingPoint } from "../../src/core/index.js";
+import { hauntingSeries, hauntForecast, type Commit, type HauntingPoint, type HauntForecast } from "../../src/core/index.js";
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
@@ -49,14 +49,18 @@ export function trendSvg(
   data: HauntingPoint[],
   width: number,
   height: number,
+  forecast?: HauntForecast | null,
 ): string {
   if (!data.length) return `<text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#7a54a8" font-size="13">No data</text>`;
 
   const W = width - MARGIN.left - MARGIN.right;
   const H = height - MARGIN.top - MARGIN.bottom;
 
-  // Scales
-  const xScale = (i: number): number => MARGIN.left + (data.length > 1 ? (i / (data.length - 1)) * W : W / 2);
+  // When a forecast is present the x-domain extends past the last sample so
+  // the projection has room to run.
+  const futN = forecast && forecast.points.length ? forecast.points.length : 0;
+  const totalN = data.length + futN;
+  const xScale = (i: number): number => MARGIN.left + (totalN > 1 ? (i / (totalN - 1)) * W : W / 2);
   const yLeft  = (v: number): number => MARGIN.top + (1 - v) * H;
 
   // Departed: normalise against max so it fits on the same 0–1 canvas, right axis
@@ -89,6 +93,18 @@ export function trendSvg(
     <text x="${rx + 6}" y="${parseFloat(y) + 4}" text-anchor="start" font-size="9" fill="#7a54a8">${v}</text>`;
   }).join("");
 
+  // Forecast: dashed continuation of the haunted line past the last sample
+  let forecastMarks = "";
+  if (futN && forecast) {
+    const anchor: [number, number] = [xScale(data.length - 1), yLeft(data.at(-1)!.hauntedShare)];
+    const futPts: [number, number][] = forecast.points.map((p, i) => [xScale(data.length + i), yLeft(p.hauntedShare)]);
+    forecastMarks = `<line x1="${anchor[0].toFixed(1)}" x2="${anchor[0].toFixed(1)}" y1="${MARGIN.top}" y2="${MARGIN.top + H}" stroke="#2a1a6e" stroke-dasharray="2 3"/>
+<text x="${anchor[0].toFixed(1)}" y="${MARGIN.top - 6}" text-anchor="middle" font-size="9" fill="#7a54a8">now</text>
+<path d="${linePath([anchor, ...futPts])}" fill="none" stroke="${COLOR_HAUNTED}" stroke-width="2" stroke-dasharray="5 3" opacity="0.85" class="trend-line"/>
+${futPts.map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2" fill="${COLOR_HAUNTED}" opacity="0.7"/>`).join("")}
+<text x="${futPts.at(-1)![0].toFixed(1)}" y="${MARGIN.top + H + 20}" text-anchor="middle" font-size="10" fill="#7a54a8" font-style="italic">${esc(year(forecast.points.at(-1)!.date))}?</text>`;
+  }
+
   // Interactive dots (hit targets)
   const dots = data.map((d, i) => `<circle class="trend-dot" cx="${xScale(i).toFixed(1)}" cy="${yLeft(d.hauntedShare).toFixed(1)}" r="5" fill="transparent" stroke="transparent" data-idx="${i}" data-date="${esc(d.date)}" data-haunted="${d.hauntedShare.toFixed(3)}" data-bf1="${d.busFactorOneShare.toFixed(3)}" data-dep="${d.departedCount}"/>`).join("");
 
@@ -101,16 +117,33 @@ ${xLabels.join("")}
 <path d="${hauntedPath}" fill="none" stroke="${COLOR_HAUNTED}" stroke-width="2" class="trend-line"/>
 <path d="${bf1Path}" fill="none" stroke="${COLOR_BF1}" stroke-width="2" class="trend-line"/>
 <path d="${depPath}" fill="none" stroke="${COLOR_DEPARTED}" stroke-width="1.5" stroke-dasharray="4 2" class="trend-line"/>
+${forecastMarks}
 ${dots}`;
 }
 
 /** Build the legend HTML for the trend chart. */
-function legendHtml(): string {
+function legendHtml(hasForecast: boolean): string {
   return `<div class="trend-legend">
     <span class="trend-leg" style="--lc:${COLOR_HAUNTED}">Haunted share</span>
     <span class="trend-leg" style="--lc:${COLOR_BF1}">Bus-factor-1 share</span>
     <span class="trend-leg trend-leg--dash" style="--lc:${COLOR_DEPARTED}">Departed authors (right axis)</span>
+    ${hasForecast ? `<span class="trend-leg trend-leg--dash" style="--lc:${COLOR_HAUNTED}">Forecast</span>` : ""}
   </div>`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function monthYear(iso: string): string {
+  return `${MONTHS[parseInt(iso.slice(5, 7), 10) - 1]} ${iso.slice(0, 4)}`;
+}
+
+/** One dry sentence about where the haunting is going. */
+function forecastVerdict(data: HauntingPoint[], forecast: HauntForecast): string {
+  const last = data.at(-1)!;
+  if (forecast.trend === "falling") return `The haunting is <em>receding</em>.`;
+  if (forecast.trend === "steady") return `The haunting <em>holds steady</em>.`;
+  if (last.hauntedShare >= 0.5) return `More than half the repo is haunted, and it is <em>still rising</em>.`;
+  if (forecast.halfHauntedAt) return `If nothing changes, <em>half this repo is haunted by ${monthYear(forecast.halfHauntedAt)}</em>.`;
+  return `The haunting is <em>still growing</em>.`;
 }
 
 /** Full pane HTML for the Trend tab. */
@@ -126,8 +159,9 @@ export function trendPaneHtml(
   }
 
   const data = hauntingSeries(commits, 16);
+  const forecast = hauntForecast(data);
 
-  const svgContent = trendSvg(data, chartWidth, chartHeight);
+  const svgContent = trendSvg(data, chartWidth, chartHeight, forecast);
 
   return `<p class="eyebrow">Trend</p>
 <p class="verdict">How the haunting grew.</p>
@@ -137,8 +171,9 @@ export function trendPaneHtml(
   </svg>
   <div id="trend-tooltip" class="trend-tip" hidden></div>
 </div>
-${legendHtml()}
-<p class="meta trend-hint">Click a point to jump the timeline to that date.</p>`;
+${legendHtml(!!forecast)}
+${forecast ? `<p class="verdict forecast-verdict">${forecastVerdict(data, forecast)}</p>` : ""}
+<p class="meta trend-hint">Click a point to jump the timeline to that date. The dashed run is a straight-line forecast from the recent half of the series.</p>`;
 }
 
 /** Wire hover tooltip and click-to-scrub on the trend SVG. */

@@ -20,3 +20,4 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           max-files: "15"
+          fail-on-curse: "80"
