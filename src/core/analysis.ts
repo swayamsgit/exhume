@@ -241,3 +241,4 @@ export function buildReport(commits: Commit[], now?: string): RepoReport {
     now: ref,
   };
 }
+// smoke-test touch: give the Exhume Action a file with history to read
