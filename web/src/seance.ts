@@ -3,7 +3,7 @@
  *
  * Uses `seance(viewCommits, question)` from core.  Pure HTML builder + wiring.
  */
-import { seance, type Commit, type SeanceResult } from "../../src/core/index.js";
+import { buildFileIndex, seance, type Commit, type SeanceResult } from "../../src/core/index.js";
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]!);
@@ -32,8 +32,12 @@ export function buildExamples(commits: Commit[]): string[] {
   }
 
   const authors = [...authorSet].slice(0, 4);
-  const paths = [...pathSet]
-    .filter((p) => p.includes("."))
+  // Only suggest paths the seance can still resolve: the file index follows
+  // renames, so a renamed file's old name (TODO.md -> NOTES.md) is gone from
+  // it and would fall through to UNKNOWN.
+  const index = buildFileIndex(commits);
+  const paths = [...index.keys()]
+    .filter((p) => p.includes(".") && pathSet.has(p))
     .sort((a, b) => a.length - b.length)
     .slice(0, 6);
 
